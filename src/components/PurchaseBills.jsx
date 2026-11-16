@@ -77,6 +77,10 @@ const emptyForm = {
   paymentStatus: 'Unpaid',
   paymentMode: 'cash',
   interstate: false, // true ⇒ supplier charged IGST; false ⇒ CGST + SGST. Routes ITC correctly in GSTR-3B.
+  reverseCharge: false, // Section 9(3)/9(4) Reverse Charge — recipient pays GST
+  isBlockedItc: false, // Section 17(5) Blocked / Ineligible ITC
+  nonGst: false, // Non-GST supply (petroleum, alcohol)
+  isMsme: false, // MSME vendor subject to Section 43B(h) 45-day payment rule
   applyRoundOff: false, // off by default — purchase bill totals are usually pre-rounded by the supplier. Users with suppliers that don't pre-round can opt in here.
   note: '',
   // v1.10.83 (#112) - the same form edits purchase orders (kind 'po'): it
@@ -786,6 +790,10 @@ export default function PurchaseBills() {
       paymentStatus: purchase.paymentStatus || 'Unpaid',
       paymentMode: purchase.paymentMode || (purchase.payments && purchase.payments[0]?.mode) || 'cash',
       interstate: !!purchase.interstate,
+      reverseCharge: !!purchase.reverseCharge,
+      isBlockedItc: !!purchase.isBlockedItc,
+      nonGst: !!purchase.nonGst,
+      isMsme: !!purchase.isMsme,
       // Detect round-off from older entries: if roundOff field exists and is
       // non-zero, treat applyRoundOff as on. Older entries without the field
       // just default to off — they won't suddenly change totals on re-save.
@@ -1159,6 +1167,10 @@ export default function PurchaseBills() {
         paymentStatus: form.paymentStatus,
         paymentMode: form.paymentMode || 'cash',
         interstate: !!form.interstate,
+        reverseCharge: !!form.reverseCharge,
+        isBlockedItc: !!form.isBlockedItc,
+        nonGst: !!form.nonGst,
+        isMsme: !!form.isMsme,
         note: form.note.trim(),
         ...centreFields(form.costCentre, form.costCentreName),
         ...purchaseTdsFields(form, totals.taxable),
@@ -2285,16 +2297,40 @@ export default function PurchaseBills() {
                 </div>
               )}
               {!isPo && (
-              <label style={{ display: 'flex', alignItems: 'center', gap: '0.45rem', fontSize: '0.78rem', cursor: 'pointer', marginTop: '0.6rem', color: '#475569' }}>
-                <input type="checkbox" checked={!!form.applyRoundOff}
-                  onChange={e => updateField('applyRoundOff', e.target.checked)}
-                  style={{ width: 14, height: 14, accentColor: 'var(--primary)' }} />
-                <span>
-                  <strong>Apply round-off</strong> — round the grand total to the nearest rupee.
-                  Use when the supplier's bill is rounded (e.g. ₹1,234.56 → ₹1,235). Off by default —
-                  most suppliers' totals already match what's calculated from line items.
-                </span>
-              </label>
+              <>
+                <label style={{ display: 'flex', alignItems: 'center', gap: '0.45rem', fontSize: '0.78rem', cursor: 'pointer', marginTop: '0.6rem', color: '#475569' }}>
+                  <input type="checkbox" checked={!!form.applyRoundOff}
+                    onChange={e => updateField('applyRoundOff', e.target.checked)}
+                    style={{ width: 14, height: 14, accentColor: 'var(--primary)' }} />
+                  <span>
+                    <strong>Apply round-off</strong> — round the grand total to the nearest rupee.
+                  </span>
+                </label>
+                <label style={{ display: 'flex', alignItems: 'center', gap: '0.45rem', fontSize: '0.78rem', cursor: 'pointer', marginTop: '0.4rem', color: '#475569' }}>
+                  <input type="checkbox" checked={!!form.reverseCharge}
+                    onChange={e => updateField('reverseCharge', e.target.checked)}
+                    style={{ width: 14, height: 14, accentColor: 'var(--primary)' }} />
+                  <span>
+                    <strong>Reverse Charge (RCM u/s 9(3))</strong> — tax to be paid directly by recipient (e.g. GTA freight, legal services, scrap).
+                  </span>
+                </label>
+                <label style={{ display: 'flex', alignItems: 'center', gap: '0.45rem', fontSize: '0.78rem', cursor: 'pointer', marginTop: '0.4rem', color: '#475569' }}>
+                  <input type="checkbox" checked={!!form.isBlockedItc}
+                    onChange={e => updateField('isBlockedItc', e.target.checked)}
+                    style={{ width: 14, height: 14, accentColor: 'var(--primary)' }} />
+                  <span>
+                    <strong>Blocked / Ineligible ITC (Section 17(5))</strong> — no input tax credit claimed (motor vehicles, food/catering, personal).
+                  </span>
+                </label>
+                <label style={{ display: 'flex', alignItems: 'center', gap: '0.45rem', fontSize: '0.78rem', cursor: 'pointer', marginTop: '0.4rem', color: '#475569' }}>
+                  <input type="checkbox" checked={!!form.isMsme}
+                    onChange={e => updateField('isMsme', e.target.checked)}
+                    style={{ width: 14, height: 14, accentColor: 'var(--primary)' }} />
+                  <span>
+                    <strong>MSME Supplier (Section 43B(h))</strong> — track 45-day overdue payment limit for income tax allowance.
+                  </span>
+                </label>
+              </>
               )}
             </div>
 
@@ -2344,12 +2380,17 @@ export default function PurchaseBills() {
                   const t = calcPurchaseTotal(p.items, !!p.applyRoundOff);
                   const st = purchaseStatus(p);
                   const bal = purchaseBalance(p);
+                  const daysOld = p.date ? Math.floor((new Date() - new Date(p.date)) / 86400000) : 0;
+                  const isMsmeOverdue = !!p.isMsme && st !== 'Paid' && daysOld > 45;
                   return (
                     <tr key={p.id}>
                       <td className="text-muted">{p.date ? new Date(p.date).toLocaleDateString('en-IN') : ''}</td>
                       <td className="font-medium">
                         <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
                           <span>{p.supplierName}</span>
+                          {p.reverseCharge && <span style={{ background: '#fef3c7', color: '#92400e', fontSize: '0.68rem', fontWeight: 600, padding: '1px 5px', borderRadius: 4 }} title="Reverse Charge applies u/s 9(3)">RCM</span>}
+                          {p.isBlockedItc && <span style={{ background: '#f1f5f9', color: '#64748b', fontSize: '0.68rem', fontWeight: 600, padding: '1px 5px', borderRadius: 4 }} title="Blocked ITC u/s 17(5)">Blocked ITC</span>}
+                          {isMsmeOverdue && <span style={{ background: '#fee2e2', color: '#991b1b', fontSize: '0.68rem', fontWeight: 700, padding: '1px 5px', borderRadius: 4 }} title={`MSME supplier bill unpaid for ${daysOld} days. Disallowed u/s 43B(h) unless paid!`}>MSME &gt;45d</span>}
                           <button
                             type="button"
                             className="btn btn-secondary"

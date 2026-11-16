@@ -26,7 +26,15 @@ export function calculateItemProfit(item, product) {
   }
 
   const hasCost = purchasePrice > 0;
-  const itemCost = hasCost ? Math.round(qty * purchasePrice * 100) / 100 : 0;
+  let baseQ = qty;
+  if (item?.baseQuantity !== undefined && item?.baseQuantity !== null && !isNaN(Number(item.baseQuantity)) && Number(item.baseQuantity) !== 0) {
+    baseQ = Number(item.baseQuantity);
+  } else if (product?.secondaryUnit && item?.unit && String(item.unit).trim().toLowerCase() === String(product.secondaryUnit).trim().toLowerCase() && Number(product.conversionFactor) > 0) {
+    baseQ = qty * Number(product.conversionFactor);
+  } else if (item?.secondaryUnit && item?.unit && String(item.unit).trim().toLowerCase() === String(item.secondaryUnit).trim().toLowerCase() && Number(item.conversionFactor) > 0) {
+    baseQ = qty * Number(item.conversionFactor);
+  }
+  const itemCost = hasCost ? Math.round(baseQ * purchasePrice * 100) / 100 : 0;
   const profit = Math.round((revenue - itemCost) * 100) / 100;
   const marginPercent = (revenue > 0 && hasCost) ? Math.round(((profit / revenue) * 100) * 10) / 10 : 0;
 
@@ -59,7 +67,15 @@ export function calculateBillMargin(items, totalAmount, products = []) {
 
     const price = Number(p?.purchasePrice) || 0;
     if (price > 0) {
-      totalCost += qty * price;
+      let baseQ = qty;
+      if (it.baseQuantity !== undefined && it.baseQuantity !== null && !isNaN(Number(it.baseQuantity)) && Number(it.baseQuantity) !== 0) {
+        baseQ = Number(it.baseQuantity);
+      } else if (p?.secondaryUnit && it?.unit && String(it.unit).trim().toLowerCase() === String(p.secondaryUnit).trim().toLowerCase() && Number(p.conversionFactor) > 0) {
+        baseQ = qty * Number(p.conversionFactor);
+      } else if (it.secondaryUnit && it.unit && String(it.unit).trim().toLowerCase() === String(it.secondaryUnit).trim().toLowerCase() && Number(it.conversionFactor) > 0) {
+        baseQ = qty * Number(it.conversionFactor);
+      }
+      totalCost += baseQ * price;
       hasCostData = true;
     } else if (String(it.name || '').trim()) {
       missingProducts.push(String(p?.name || it.name).trim());

@@ -1239,6 +1239,17 @@ export const generateEWayBillJSON = (profile, client, details, items, totals, in
   const totVal = Math.round(totals.total * 100) / 100;
   const otherVal = Math.round((totVal - (totalVal + cgstVal + sgstVal + igstVal + cessVal)) * 100) / 100;
 
+  // NIC E-Way Bill Vehicle Number sanitization and validation
+  let cleanVehicleNo = '';
+  const rawVehicle = details?.vehicleNo || opts?.vehicleNo || '';
+  if (rawVehicle && String(rawVehicle).trim()) {
+    cleanVehicleNo = String(rawVehicle).replace(/[^A-Za-z0-9]/g, '').toUpperCase();
+    const NIC_VEHICLE_REGEX = /^[A-Z]{2}[0-9]{1,2}[A-Z]{0,3}[0-9]{4}$/;
+    if (!NIC_VEHICLE_REGEX.test(cleanVehicleNo)) {
+      throw new Error(`Vehicle number "${rawVehicle}" is invalid for E-Way Bill. Format must match standard Indian vehicle registration (e.g. DL01AB1234 or MH12DE1433) without special characters.`);
+    }
+  }
+
   return {
     version: '1.0.1221',
     billLists: [{
@@ -1279,7 +1290,7 @@ export const generateEWayBillJSON = (profile, client, details, items, totals, in
       transporterId: '',
       transDocNo: '',
       transDocDate: '',
-      vehicleNo: '',
+      vehicleNo: cleanVehicleNo,
       vehicleType: 'R', // R=Regular
       itemList: itemList,
     }]

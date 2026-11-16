@@ -160,7 +160,7 @@ export default function ReportsView() {
   const totalTaxCollected = plBills.reduce((s, b) => s + salesSign(b) * ((b.totalTaxAmount || 0) + tcsOf(b)), 0);
   const revenueExTax = totalRevenue - totalTaxCollected;
   const totalExpenseAmount = filteredExpenses.reduce((s, e) => s + (e.amount || 0), 0);
-  const totalExpenseGST = filteredExpenses.reduce((s, e) => s + (e.gstAmount || 0), 0);
+  const totalExpenseGST = filteredExpenses.reduce((s, e) => s + (e.isBlockedItc ? 0 : (e.gstAmount || 0)), 0);
   const expenseExGST = totalExpenseAmount - totalExpenseGST;
   // v1.10.84 (#146) - the cost of the goods sold (quantity x Purchase price,
   // utils/products.js) is subtracted too; profit used to be sales minus
@@ -187,7 +187,7 @@ export default function ReportsView() {
     const key = e.date.substring(0, 7);
     if (!monthlyPL[key]) monthlyPL[key] = { revenue: 0, tax: 0, expense: 0, expGst: 0, cogs: 0 };
     monthlyPL[key].expense += e.amount || 0;
-    monthlyPL[key].expGst += e.gstAmount || 0;
+    monthlyPL[key].expGst += e.isBlockedItc ? 0 : (e.gstAmount || 0);
   });
   const monthlyKeys = Object.keys(monthlyPL).sort();
 

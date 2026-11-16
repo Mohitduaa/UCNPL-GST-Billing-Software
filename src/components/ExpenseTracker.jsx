@@ -65,6 +65,7 @@ const emptyForm = {
   // scenario: AWS / Google / Adobe / SaaS bills from out-of-state offices.
   // Off = intrastate = supplier and buyer in the same state.
   interstate: false,
+  isBlockedItc: false,
   vendorName: '',
   vendorGstin: '',
   invoiceNo: '',
@@ -165,6 +166,7 @@ export default function ExpenseTracker() {
       invoiceNo: exp.invoiceNo || '',
       paymentMode: exp.paymentMode || 'Bank Transfer',
       interstate: !!exp.interstate,
+      isBlockedItc: !!exp.isBlockedItc,
       note: exp.note || '',
       costCentre: exp.costCentre || '',
       costCentreName: exp.costCentreName || '',
@@ -199,6 +201,7 @@ export default function ExpenseTracker() {
         invoiceNo: form.invoiceNo.trim(),
         paymentMode: form.paymentMode,
         interstate: !!form.interstate,
+        isBlockedItc: !!form.isBlockedItc,
         note: form.note.trim(),
         // Stamp the business this expense belongs to. `vendorGstin` above is
         // the SUPPLIER — filing an expense under your own supplier would be
@@ -403,6 +406,19 @@ export default function ExpenseTracker() {
                     <strong>Inter-state expense</strong> — vendor charged IGST (different state)
                     <span style={{ color: '#94a3b8', fontSize: '0.72rem', display: 'block' }}>
                       Routes ITC to IGST in GSTR-3B. Common: AWS / Google / Adobe / SaaS billed from an out-of-state office. Tip: check the vendor's GSTIN — first 2 digits are their state code.
+                    </span>
+                  </span>
+                </label>
+              </div>
+              <div className="form-group" style={{ gridColumn: 'span 2' }}>
+                <label style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', fontSize: '0.82rem', cursor: 'pointer' }}>
+                  <input type="checkbox" checked={!!form.isBlockedItc}
+                    onChange={e => updateField('isBlockedItc', e.target.checked)}
+                    style={{ width: 16, height: 16, accentColor: 'var(--primary)' }} />
+                  <span>
+                    <strong>Blocked / Ineligible ITC (Section 17(5))</strong> — no input tax credit will be claimed
+                    <span style={{ color: '#94a3b8', fontSize: '0.72rem', display: 'block' }}>
+                      Check this for food & beverages, personal consumption, club memberships, motor vehicles, employee gifts, or health insurance where ITC is legally prohibited.
                     </span>
                   </span>
                 </label>

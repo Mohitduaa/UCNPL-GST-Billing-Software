@@ -53,11 +53,21 @@ export const bulkRowToProduct = (product, edits) => {
 export const closingStock = (products, bills, purchases, asOf, productions = []) => {
   const qty = new Map((products || []).filter((p) => !isServiceProduct(p)).map((p) => [p.id, Number(p.stock) || 0]));
   const byName = new Map((products || []).map((p) => [String(p.name || '').trim().toLowerCase(), p.id]));
+  const productsById = new Map((products || []).map((p) => [p.id, p]));
   for (const pur of purchases || []) {
     if (!pur?.date || pur.date <= asOf) continue;
     for (const it of pur.items || []) {
       const id = it.productId || byName.get(String(it.name || '').trim().toLowerCase());
-      if (id && qty.has(id)) qty.set(id, qty.get(id) - (Number(it.quantity) || 0));
+      if (id && qty.has(id)) {
+        const prod = productsById.get(id);
+        let baseQ = Number(it.quantity) || 0;
+        if (it.baseQuantity !== undefined && it.baseQuantity !== null && !isNaN(Number(it.baseQuantity)) && Number(it.baseQuantity) !== 0) {
+          baseQ = Number(it.baseQuantity);
+        } else if (prod?.secondaryUnit && it?.unit && String(it.unit).trim().toLowerCase() === String(prod.secondaryUnit).trim().toLowerCase() && Number(prod.conversionFactor) > 0) {
+          baseQ = baseQ * Number(prod.conversionFactor);
+        }
+        qty.set(id, qty.get(id) - baseQ);
+      }
     }
   }
   for (const b of bills || []) {
@@ -106,7 +116,17 @@ export const costOfGoodsSold = (bills, products) => {
       const p = (it.productId && byId.get(it.productId)) || byName.get(String(it.name || '').trim().toLowerCase());
       if (isServiceProduct(p)) continue;
       const price = Number(p?.purchasePrice) || 0;
-      if (price > 0) cost += sign * qty * price;
+      if (price > 0) {
+        let baseQ = qty;
+        if (it.baseQuantity !== undefined && it.baseQuantity !== null && !isNaN(Number(it.baseQuantity)) && Number(it.baseQuantity) !== 0) {
+          baseQ = Number(it.baseQuantity);
+        } else if (p?.secondaryUnit && it?.unit && String(it.unit).trim().toLowerCase() === String(p.secondaryUnit).trim().toLowerCase() && Number(p.conversionFactor) > 0) {
+          baseQ = qty * Number(p.conversionFactor);
+        } else if (it.secondaryUnit && it.unit && String(it.unit).trim().toLowerCase() === String(it.secondaryUnit).trim().toLowerCase() && Number(it.conversionFactor) > 0) {
+          baseQ = qty * Number(it.conversionFactor);
+        }
+        cost += sign * baseQ * price;
+      }
       else if (String(it.name || '').trim()) missing.add(String(p?.name || it.name).trim());
     }
   }

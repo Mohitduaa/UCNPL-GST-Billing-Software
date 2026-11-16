@@ -237,14 +237,37 @@ export default function ReceiptVoucher() {
   };
 
   const handleDelete = async (id) => {
+    const receiptToDelete = receipts.find(r => r.id === id);
+    if (!receiptToDelete) return;
+    const invRef = receiptToDelete.againstInvoice?.trim();
     if (await confirmAction({
       title: 'Delete this receipt?',
-      message: 'The receipt voucher is removed from your records. The underlying invoice payment (if this was linked to one) stays intact.',
+      message: invRef
+        ? `Deleting receipt #${receiptToDelete.receiptNo || ''} will also remove its payment record from Invoice #${invRef} and update the invoice outstanding balance.`
+        : 'The receipt voucher is removed from your records.',
       confirmLabel: 'Delete',
       tone: 'danger',
     })) {
-      try { await deleteReceipt(id); toast('Deleted', 'success'); loadData(); }
-      catch { toast('Failed to delete', 'error'); }
+      try {
+        if (invRef) {
+          const bill = bills.find(b => b.invoiceNumber === invRef || b.id === invRef);
+          if (bill) {
+            const priorPayments = bill.payments || [];
+            const kept = priorPayments.filter(p => p.receiptNo !== receiptToDelete.receiptNo && p.id !== receiptToDelete.id);
+            if (kept.length !== priorPayments.length) {
+              const newTotal = kept.reduce((s, p) => s + (Number(p.amount) || 0), 0);
+              const statusFor = (b, paid) => (isCancelledBill(b) ? 'cancelled' : paymentStatusFor(b, paid));
+              await saveBill({ ...bill, paidAmount: newTotal, status: statusFor(bill, newTotal), payments: kept }, { overwrite: true });
+            }
+          }
+        }
+        await deleteReceipt(id);
+        toast('Receipt deleted and invoice balance updated', 'success');
+        loadData();
+      } catch (err) {
+        console.error('Failed to delete receipt', err);
+        toast('Failed to delete', 'error');
+      }
     }
   };
 

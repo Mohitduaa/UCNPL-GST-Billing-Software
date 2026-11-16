@@ -942,6 +942,7 @@ export default function GSTReturns() {
   // records without the field default to intrastate (safest — preserves
   // pre-v1.6.8 behaviour so no book values shift silently).
   const itcFromExpensesOnly = filteredExpenses.reduce((acc, e) => {
+    if (e.isBlockedItc) return acc;
     const gst = e.gstAmount || 0;
     if (e.interstate) {
       return { cgst: acc.cgst, sgst: acc.sgst, igst: acc.igst + gst };
@@ -951,10 +952,14 @@ export default function GSTReturns() {
   }, { cgst: 0, sgst: 0, igst: 0 });
   // ITC from purchase bills
   const filteredPurchases = purchases.filter(p => filterByPeriod(p.date));
-  // ITC from purchases — route to IGST when the purchase is interstate (supplier charged IGST),
-  // otherwise split CGST/SGST. Without this, an interstate purchase incorrectly added its tax
-  // to CGST+SGST in the GSTR-3B Table 4(A).
-  const itcFromPurchases = filteredPurchases.reduce((acc, p) => {
+
+  // RCM inward supplies liable to reverse charge (Table 3.1(d) & Table 4(A)(3))
+  const rcmPurchases = filteredPurchases.filter(p => !!p.reverseCharge);
+  const regularPurchases = filteredPurchases.filter(p => !p.reverseCharge);
+
+  // ITC from regular purchases (excluding RCM and blocked ITC u/s 17(5))
+  const itcFromPurchases = regularPurchases.reduce((acc, p) => {
+    if (p.isBlockedItc) return acc;
     const tax = p.totalTax || purchaseBookTotals(p).tax;
     if (p.interstate) {
       return { cgst: acc.cgst, sgst: acc.sgst, igst: acc.igst + tax };
@@ -962,12 +967,49 @@ export default function GSTReturns() {
     const half = Math.round((tax / 2) * 100) / 100;
     return { cgst: acc.cgst + half, sgst: acc.sgst + (tax - half), igst: acc.igst };
   }, { cgst: 0, sgst: 0, igst: 0 });
-  // Compensation cess paid on purchases is input tax credit too (GSTR-3B
-  // Table 4(A) csamt); it was always reported as 0.
-  const itcCessFromPurchases = filteredPurchases.reduce((s, p) => s + purchaseBookTotals(p).cess, 0);
 
-  // RCM inward supplies liable to reverse charge (Table 3.1(d) & Table 4(A)(3))
-  const rcmPurchases = filteredPurchases.filter(p => !p.reverseCharge);
+  // Compensation cess paid on regular purchases (excluding blocked ITC)
+  const itcCessFromPurchases = regularPurchases.reduce((s, p) => {
+    if (p.isBlockedItc) return s;
+    return s + (Number(p.totalCess) || purchaseBookTotals(p).cess);
+  }, 0);
+
+  // Section 17(5) Blocked / Ineligible ITC from expenses and purchases
+  const blockedItcExpenses = filteredExpenses.filter(e => !!e.isBlockedItc).reduce((acc, e) => {
+    const gst = Number(e.gstAmount) || 0;
+    if (e.interstate) return { cgst: acc.cgst, sgst: acc.sgst, igst: acc.igst + gst, cess: acc.cess };
+    const half = Math.round((gst / 2) * 100) / 100;
+    return { cgst: acc.cgst + half, sgst: acc.sgst + (gst - half), igst: acc.igst, cess: acc.cess };
+  }, { cgst: 0, sgst: 0, igst: 0, cess: 0 });
+
+  const blockedItcPurchases = regularPurchases.filter(p => !!p.isBlockedItc).reduce((acc, p) => {
+    const tax = Number(p.totalTax) || purchaseBookTotals(p).tax;
+    const cess = Number(p.totalCess) || purchaseBookTotals(p).cess;
+    if (p.interstate) return { cgst: acc.cgst, sgst: acc.sgst, igst: acc.igst + tax, cess: acc.cess + cess };
+    const half = Math.round((tax / 2) * 100) / 100;
+    return { cgst: acc.cgst + half, sgst: acc.sgst + (tax - half), igst: acc.igst, cess: acc.cess + cess };
+  }, { cgst: 0, sgst: 0, igst: 0, cess: 0 });
+
+  const blockedItcTotals = {
+    igst: round2(blockedItcExpenses.igst + blockedItcPurchases.igst),
+    cgst: round2(blockedItcExpenses.cgst + blockedItcPurchases.cgst),
+    sgst: round2(blockedItcExpenses.sgst + blockedItcPurchases.sgst),
+    cess: round2(blockedItcExpenses.cess + blockedItcPurchases.cess),
+  };
+
+  // Table 5 Inward Exempt/Nil-Rated/Non-GST Supplies
+  const inwardExempt = regularPurchases.filter(p => (Number(p.totalTax) || purchaseBookTotals(p).tax) === 0 && !p.nonGst).reduce((acc, p) => {
+    const val = Number(p.taxableAmount) || purchaseBookTotals(p).taxable || Number(p.totalAmount) || 0;
+    if (p.interstate) return { inter: acc.inter + val, intra: acc.intra };
+    return { inter: acc.inter, intra: acc.intra + val };
+  }, { inter: 0, intra: 0 });
+
+  const inwardNonGst = regularPurchases.filter(p => !!p.nonGst).reduce((acc, p) => {
+    const val = Number(p.taxableAmount) || purchaseBookTotals(p).taxable || Number(p.totalAmount) || 0;
+    if (p.interstate) return { inter: acc.inter + val, intra: acc.intra };
+    return { inter: acc.inter, intra: acc.intra + val };
+  }, { inter: 0, intra: 0 });
+
   const rcmRaw = rcmPurchases.reduce((acc, p) => ({
     txval: acc.txval + (Number(p.taxableAmount) || 0),
     iamt: acc.iamt + (p.interstate ? (Number(p.totalTax) || 0) : 0),
@@ -1299,15 +1341,20 @@ export default function GSTReturns() {
         },
       ],
       itc_inelg: [
-        { ty: 'RUL', iamt: 0, camt: 0, samt: 0, csamt: 0 },
+        { ty: 'RUL',
+          iamt: round2(blockedItcTotals.igst),
+          camt: round2(blockedItcTotals.cgst),
+          samt: round2(blockedItcTotals.sgst),
+          csamt: round2(blockedItcTotals.cess),
+        },
         { ty: 'OTH', iamt: 0, camt: 0, samt: 0, csamt: 0 },
       ],
     };
 
     const inward_sup = {
       isup_details: [
-        { ty: 'GST',    inter: 0, intra: 0 },
-        { ty: 'NONGST', inter: 0, intra: 0 },
+        { ty: 'GST', inter: round2(inwardExempt.inter), intra: round2(inwardExempt.intra) },
+        { ty: 'NONGST', inter: round2(inwardNonGst.inter), intra: round2(inwardNonGst.intra) },
       ],
     };
 
@@ -2104,6 +2151,14 @@ export default function GSTReturns() {
                 <tbody>
                   <tr><td className="font-medium">(3) Inward supplies liable to reverse charge</td><td style={{ textAlign: 'right' }}>{formatCurrency(rcmTotals.iamt)}</td><td style={{ textAlign: 'right' }}>{formatCurrency(rcmTotals.camt)}</td><td style={{ textAlign: 'right' }}>{formatCurrency(rcmTotals.samt)}</td></tr>
                   <tr><td className="font-medium">(5) All other ITC (expenses & purchases)</td><td style={{ textAlign: 'right' }}>{formatCurrency(itcFromExpenses.igst)}</td><td style={{ textAlign: 'right' }}>{formatCurrency(itcFromExpenses.cgst)}</td><td style={{ textAlign: 'right' }}>{formatCurrency(itcFromExpenses.sgst)}</td></tr>
+                  {(blockedItcTotals.igst + blockedItcTotals.cgst + blockedItcTotals.sgst) > 0 && (
+                    <tr style={{ color: '#64748b' }}>
+                      <td className="font-medium">(D)(1) Ineligible / Blocked ITC u/s 17(5)</td>
+                      <td style={{ textAlign: 'right' }}>{formatCurrency(blockedItcTotals.igst)}</td>
+                      <td style={{ textAlign: 'right' }}>{formatCurrency(blockedItcTotals.cgst)}</td>
+                      <td style={{ textAlign: 'right' }}>{formatCurrency(blockedItcTotals.sgst)}</td>
+                    </tr>
+                  )}
                   <tr className="font-bold"><td>Net ITC Available</td><td style={{ textAlign: 'right' }}>{formatCurrency(itcFromExpenses.igst + rcmTotals.iamt)}</td><td style={{ textAlign: 'right' }}>{formatCurrency(itcFromExpenses.cgst + rcmTotals.camt)}</td><td style={{ textAlign: 'right' }}>{formatCurrency(itcFromExpenses.sgst + rcmTotals.samt)}</td></tr>
                 </tbody>
               </table>

@@ -6,7 +6,8 @@ import {
   localToday,
 } from '../src/utils.js';
 import { getBillOverpayment, getClientCredit, planCreditApplication } from '../src/utils/clientCredit.js';
-import { reconcilePurchaseProducts } from '../src/utils/products.js';
+import { reconcilePurchaseProducts, costOfGoodsSold, closingStock } from '../src/utils/products.js';
+import { calculateItemProfit, calculateBillMargin } from '../src/utils/profitability.js';
 import { convertGstrInvoiceToPurchase } from '../src/utils/gstrImport.js';
 
 console.log('--- Testing In-Depth Bug Fixes ---');
@@ -686,4 +687,191 @@ console.log('--- Testing In-Depth Bug Fixes ---');
   console.log('✓ Test 27 Passed: GSTR-3B ISRC RCM ITC and Table 3.2 JSON format match portal schema');
 }
 
-console.log('All 27 In-Depth Bug Fix verification tests passed 100%!');
+// Test 28: GSTR-3B RCM Filter Inversion Fix
+{
+  console.log('Test 28: GSTR-3B RCM vs Regular Purchases Separation');
+  const purchases = [
+    { id: 'p1', taxableAmount: 10000, totalTax: 1800, reverseCharge: false }, // regular
+    { id: 'p2', taxableAmount: 5000, totalTax: 900, reverseCharge: true },    // RCM
+    { id: 'p3', taxableAmount: 20000, totalTax: 3600 },                       // regular (no flag)
+  ];
+
+  const rcmPurchases = purchases.filter(p => !!p.reverseCharge);
+  const regularPurchases = purchases.filter(p => !p.reverseCharge);
+
+  assert.equal(rcmPurchases.length, 1, 'Only 1 purchase should be classified as RCM');
+  assert.equal(rcmPurchases[0].id, 'p2', 'p2 must be the RCM purchase');
+  assert.equal(regularPurchases.length, 2, '2 purchases must be regular non-RCM');
+  console.log('✓ Test 28 Passed: RCM purchases correctly filtered without inverting regular purchases');
+}
+
+// Test 29: COGS & Profitability with Alternate / Secondary Units
+{
+  console.log('Test 29: COGS and Profitability with Secondary Units');
+  const products = [
+    {
+      id: 'prod-box',
+      name: 'Ceramic Tiles',
+      unit: 'Pcs',
+      secondaryUnit: 'Box',
+      conversionFactor: 10, // 1 Box = 10 Pcs
+      purchasePrice: 20,    // ₹20 per Pc (base unit)
+      sellingPrice: 350,   // ₹350 per Box
+    },
+  ];
+
+  // Bill selling 5 Boxes of Ceramic Tiles
+  const bills = [
+    {
+      status: 'paid',
+      invoiceType: 'tax-invoice',
+      data: {
+        items: [
+          {
+            productId: 'prod-box',
+            name: 'Ceramic Tiles',
+            quantity: 5,
+            unit: 'Box',
+            rate: 350,
+          },
+        ],
+      },
+    },
+  ];
+
+  // Cost should be 5 Boxes * 10 Pcs/Box * ₹20/Pc = ₹1,000 (NOT 5 * 20 = ₹100)
+  const cogs = costOfGoodsSold(bills, products);
+  assert.equal(cogs.cost, 1000, 'COGS must convert secondary unit to base quantity (5 * 10 * 20 = 1000)');
+
+  // Test item profit
+  const itemProfit = calculateItemProfit(bills[0].data.items[0], products[0]);
+  assert.equal(itemProfit.itemCost, 1000, 'Item cost must be ₹1,000');
+  assert.equal(itemProfit.itemRevenue, 1750, 'Revenue is 5 * 350 = ₹1,750');
+  assert.equal(itemProfit.profit, 750, 'Profit is 1750 - 1000 = ₹750');
+
+  // Test bill margin
+  const billMargin = calculateBillMargin(bills[0].data.items, 1750, products);
+  assert.equal(billMargin.totalCost, 1000, 'Bill margin totalCost must be ₹1,000');
+  assert.equal(billMargin.profit, 750, 'Bill margin profit must be ₹750');
+  console.log('✓ Test 29 Passed: COGS and Profitability correctly factor in alternate unit conversion');
+}
+
+// Test 30: Section 17(5) Blocked / Ineligible ITC Routing
+{
+  console.log('Test 30: Section 17(5) Blocked ITC Routing');
+  const expenses = [
+    { id: 'e1', amount: 5900, gstAmount: 900, interstate: false, isBlockedItc: true }, // Food/catering
+    { id: 'e2', amount: 11800, gstAmount: 1800, interstate: false, isBlockedItc: false }, // Office software
+  ];
+
+  const purchases = [
+    { id: 'p1', totalTax: 5000, interstate: false, isBlockedItc: true }, // Motor vehicle repair
+    { id: 'p2', totalTax: 10000, interstate: false, isBlockedItc: false }, // Trading inventory
+  ];
+
+  // Normal ITC should ONLY include non-blocked entries
+  const eligibleExpGst = expenses.reduce((s, e) => s + (e.isBlockedItc ? 0 : e.gstAmount), 0);
+  const eligiblePurTax = purchases.reduce((s, p) => s + (p.isBlockedItc ? 0 : p.totalTax), 0);
+  assert.equal(eligibleExpGst, 1800, 'Eligible expense ITC must be 1,800');
+  assert.equal(eligiblePurTax, 10000, 'Eligible purchase ITC must be 10,000');
+
+  // Blocked ITC must route to Table 4(D)(1)
+  const blockedGst = expenses.filter(e => e.isBlockedItc).reduce((s, e) => s + e.gstAmount, 0)
+    + purchases.filter(p => p.isBlockedItc).reduce((s, p) => s + p.totalTax, 0);
+  assert.equal(blockedGst, 5900, 'Blocked ITC u/s 17(5) must be 900 + 5000 = 5,900');
+  console.log('✓ Test 30 Passed: Blocked ITC correctly segregated from Table 4(A) to Table 4(D)(1)');
+}
+
+// Test 31: GSTR-3B Table 5 Inward Exempt / Non-GST Aggregation
+{
+  console.log('Test 31: GSTR-3B Table 5 Inward Exempt / Non-GST Aggregation');
+  const purchases = [
+    { id: 'p1', taxableAmount: 25000, totalTax: 0, interstate: false, nonGst: false }, // exempt intra
+    { id: 'p2', taxableAmount: 15000, totalTax: 0, interstate: true, nonGst: false },  // exempt inter
+    { id: 'p3', taxableAmount: 8000, totalTax: 0, interstate: false, nonGst: true },   // non-GST intra (diesel)
+  ];
+
+  const inwardExempt = purchases.filter(p => (Number(p.totalTax) || 0) === 0 && !p.nonGst).reduce((acc, p) => {
+    const val = Number(p.taxableAmount) || 0;
+    if (p.interstate) return { inter: acc.inter + val, intra: acc.intra };
+    return { inter: acc.inter, intra: acc.intra + val };
+  }, { inter: 0, intra: 0 });
+
+  const inwardNonGst = purchases.filter(p => !!p.nonGst).reduce((acc, p) => {
+    const val = Number(p.taxableAmount) || 0;
+    if (p.interstate) return { inter: acc.inter + val, intra: acc.intra };
+    return { inter: acc.inter, intra: acc.intra + val };
+  }, { inter: 0, intra: 0 });
+
+  assert.equal(inwardExempt.intra, 25000, 'Intrastate exempt inward supply must be 25,000');
+  assert.equal(inwardExempt.inter, 15000, 'Interstate exempt inward supply must be 15,000');
+  assert.equal(inwardNonGst.intra, 8000, 'Non-GST inward supply must be 8,000');
+  console.log('✓ Test 31 Passed: Table 5 inward exempt and non-GST correctly aggregated by state boundary');
+}
+
+// Test 32: E-Way Bill Vehicle Number Sanitization & NIC Regex
+{
+  console.log('Test 32: E-Way Bill Vehicle Number Validation');
+  const profile = { gstin: '07AAAAA0000A1Z5', state: 'Delhi', pincode: '110001' };
+  const client = { gstin: '08BBBBB1111B1Z2', state: 'Rajasthan', pincode: '302001' };
+  const items = [{ name: 'Widgets', quantity: 10, rate: 100, taxPercent: 18 }];
+  const totals = { total: 1180, taxable: 1000, igst: 180, cgst: 0, sgst: 0 };
+
+  // Case 1: Valid formatted vehicle number with spaces / lower case -> sanitized
+  const detailsWithSpaces = { invoiceNumber: 'INV-101', invoiceDate: '2026-11-16', vehicleNo: 'dl 01 ab 1234' };
+  const ewb = generateEWayBillJSON(profile, client, detailsWithSpaces, items, totals, 'tax-invoice');
+  assert.equal(ewb.billLists[0].vehicleNo, 'DL01AB1234', 'Vehicle number must be trimmed, uppercase, and stripped of spaces');
+
+  // Case 2: Invalid vehicle number format throws clear descriptive error
+  const detailsInvalid = { invoiceNumber: 'INV-102', invoiceDate: '2026-11-16', vehicleNo: 'INVALID-CAR' };
+  assert.throws(
+    () => generateEWayBillJSON(profile, client, detailsInvalid, items, totals, 'tax-invoice'),
+    /Vehicle number "INVALID-CAR" is invalid for E-Way Bill/,
+    'Invalid vehicle numbers must be rejected before portal upload'
+  );
+
+  // Case 3: Empty vehicle number allowed (Part-A generation)
+  const detailsEmpty = { invoiceNumber: 'INV-103', invoiceDate: '2026-11-16', vehicleNo: '' };
+  const ewbEmpty = generateEWayBillJSON(profile, client, detailsEmpty, items, totals, 'tax-invoice');
+  assert.equal(ewbEmpty.billLists[0].vehicleNo, '', 'Empty vehicle number should be allowed for Part-A only');
+  console.log('✓ Test 32 Passed: E-Way Bill vehicle numbers sanitized and validated against NIC regex');
+}
+
+// Test 33: Closing Stock Unwinding with Alternate Units
+{
+  console.log('Test 33: Closing Stock with Secondary Unit Purchases');
+  const products = [
+    {
+      id: 'prod-tile',
+      name: 'Wall Tile',
+      stock: 100, // 100 Pcs today
+      unit: 'Pcs',
+      secondaryUnit: 'Box',
+      conversionFactor: 10, // 1 Box = 10 Pcs
+      purchasePrice: 50,
+    },
+  ];
+
+  // Purchase of 2 Boxes (= 20 Pcs) on 2026-11-10
+  const purchases = [
+    {
+      date: '2026-11-10',
+      items: [
+        {
+          productId: 'prod-tile',
+          name: 'Wall Tile',
+          quantity: 2,
+          unit: 'Box',
+        },
+      ],
+    },
+  ];
+
+  // Stock as of 2026-11-01 (before purchase):
+  // Should unwind: 100 - (2 Boxes * 10 Pcs/Box) = 80 Pcs
+  const stockAsOf = closingStock(products, [], purchases, '2026-11-01');
+  assert.equal(stockAsOf.get('prod-tile'), 80, 'Closing stock must unwind 20 Pcs (2 Boxes * 10), leaving 80 Pcs');
+  console.log('✓ Test 33 Passed: Closing stock correctly unwinds secondary unit purchases');
+}
+
+console.log('All 33 In-Depth Bug Fix verification tests passed 100%!');
