@@ -350,20 +350,30 @@ function App() {
         // by the offline copy (the api-cache), so with the server stopped the
         // app showed old data with a green "running" dot. HEAD reaches the
         // server or fails.
-        const live = await fetch('/api/profile', { method: 'HEAD', cache: 'no-store', signal: AbortSignal.timeout(8000) });
+        // v1.10.84 - check /api/version instead of /api/profile.
+        // /api/version is accessible to both localhost and un-paired LAN mobile devices.
+        // Checking /api/profile directly returns 401 on un-paired LAN mobile devices,
+        // which falsely triggered serverDown and showed "Needs a Quick Start" modal,
+        // preventing the device from showing the 6-digit Device Pairing code prompt!
+        const live = await fetch('/api/version', { cache: 'no-store', signal: AbortSignal.timeout(8000) });
         if (live.ok) {
           if (cancelled) return;
           misses = 0;
           setServerDown(false);
           setServerStatus('online');
           if (!profileLoaded.current) {
-            const res = await fetch('/api/profile', { signal: AbortSignal.timeout(8000) });
-            if (!res.ok) throw new Error('not ok');
-            profileLoaded.current = true;
-            const p = await res.json();
-            setProfile(p);
-            if (!p.businessName && !localStorage.getItem('freegstbill_onboarded')) {
-              setShowWelcome(true);
+            try {
+              const res = await fetch('/api/profile', { signal: AbortSignal.timeout(8000) });
+              if (res.ok) {
+                profileLoaded.current = true;
+                const p = await res.json();
+                setProfile(p);
+                if (!p.businessName && !localStorage.getItem('freegstbill_onboarded')) {
+                  setShowWelcome(true);
+                }
+              }
+            } catch {
+              // Unpaired LAN device or login required — LoginModal handles pairing
             }
           }
           return;
@@ -387,6 +397,22 @@ function App() {
       cancelled = true;
       if (retryTimer.current) clearInterval(retryTimer.current);
     };
+  }, []);
+
+  // When a mobile LAN device finishes 6-digit pairing, immediately fetch the business profile
+  useEffect(() => {
+    const onPaired = async () => {
+      try {
+        const res = await fetch('/api/profile', { signal: AbortSignal.timeout(8000) });
+        if (res.ok) {
+          profileLoaded.current = true;
+          const p = await res.json();
+          setProfile(p);
+        }
+      } catch { /* ignore */ }
+    };
+    window.addEventListener('fgsb-device-paired', onPaired);
+    return () => window.removeEventListener('fgsb-device-paired', onPaired);
   }, []);
 
   // v1.10.83 - the "Install as Desktop App" banner is gone. The browser icon
@@ -1604,6 +1630,9 @@ function App() {
           setCurrentView(view);
         }}
       />
+
+      {/* Multi-User PIN Login & Mobile Device Pairing Modal */}
+      <LoginModal />
 
       <ToastContainer />
       <ConfirmModalContainer />

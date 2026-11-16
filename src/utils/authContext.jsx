@@ -113,6 +113,7 @@ export function AuthProvider({ children }) {
     if (res?.deviceToken) {
       localStorage.setItem('fgsb_device_token', res.deviceToken);
       setNeedsPairing(false);
+      try { window.dispatchEvent(new CustomEvent('fgsb-device-paired', { detail: res })); } catch { /* ignore */ }
       await checkStatus();
     }
     return res;
