@@ -838,19 +838,31 @@ export const printedSubtotal = (t) => (t?.taxInclusive
 // What this client has already been billed in the financial year of
 // `invoiceDate` (sales only, rupees, including GST), for the ₹50L threshold of
 // sections 194Q / 206C(1H). `excludeId` leaves out the invoice being edited.
-// Used by the invoice screen and the server's recurring invoices, so both
-// count the same way (the invoice screen used to always pass 0, which made
-// TCS/TDS 0 on any invoice under ₹50L however much the client had bought).
-export const clientYearToDate = (bills, clientName, invoiceDate, excludeId = null) => {
+// Matches by GSTIN, 10-character PAN (chars 3-12 of GSTIN) or client name.
+export const clientYearToDate = (bills, clientName, invoiceDate, excludeId = null, clientGstin = null) => {
   const name = String(clientName || '').trim().toLowerCase();
-  if (!name) return 0;
+  const rawGstin = String(clientGstin || '').trim().toUpperCase();
+  const panFromGstin = (rawGstin.length === 15) ? rawGstin.slice(2, 12) : (rawGstin.length === 10 ? rawGstin : null);
+  if (!name && !rawGstin) return 0;
   const fy = getFinancialYearLabel(invoiceDate ? parseLocalDate(invoiceDate) : new Date());
   return (bills || []).reduce((sum, b) => {
     if (!b || b.id === excludeId || !countsAsSales(b)) return sum;
     if ((b.currency || 'INR') !== 'INR') return sum;
-    if (String(b.clientName || '').trim().toLowerCase() !== name) return sum;
     if (!b.invoiceDate || getFinancialYearLabel(parseLocalDate(b.invoiceDate)) !== fy) return sum;
-    return sum + (Number(b.totalAmount) || 0);
+
+    const bGstin = String(b.clientGstin || b.data?.client?.gstin || '').trim().toUpperCase();
+    const bPan = (bGstin.length === 15) ? bGstin.slice(2, 12) : (bGstin.length === 10 ? bGstin : null);
+
+    let matched = false;
+    if (rawGstin && bGstin && rawGstin === bGstin) {
+      matched = true;
+    } else if (panFromGstin && bPan && panFromGstin === bPan) {
+      matched = true;
+    } else if (name && String(b.clientName || b.data?.client?.name || '').trim().toLowerCase() === name) {
+      matched = true;
+    }
+
+    return matched ? sum + (Number(b.totalAmount) || 0) : sum;
   }, 0);
 };
 
@@ -1232,7 +1244,13 @@ export const generateEWayBillJSON = (profile, client, details, items, totals, in
     billLists: [{
       userGstin: profile.gstin || '',
       supplyType: 'O', // Outward — seller-issued. Always O regardless of intra/inter-state.
-      subSupplyType: invoiceType === 'credit-note' ? 4 : (invoiceType === 'delivery-challan' ? 3 : 1), // 1=Supply, 3=Job work, 4=Sales Return
+      subSupplyType: invoiceType === 'credit-note' ? 4 : (invoiceType === 'delivery-challan' ? (
+        details.challanPurpose === 'job-work' ? 4 :
+        details.challanPurpose === 'supply-on-approval' ? 9 :
+        details.challanPurpose === 'exhibition' ? 10 :
+        details.challanPurpose === 'own-use' ? 11 :
+        details.challanPurpose === 'others' ? 6 : 4
+      ) : 1), // Official NIC E-Way Bill subSupplyTypes (1=Supply, 4=Job Work, 9=Approval, 10=Exhibition, 11=Own Use)
       docType: invoiceType === 'credit-note' ? 'CNT' : (invoiceType === 'delivery-challan' ? 'CHL' : (['bill-of-supply', 'composition'].includes(invoiceType) ? 'BIL' : 'INV')),
       docNo: details.invoiceNumber || '',
       docDate: formatDateGST(details.invoiceDate),

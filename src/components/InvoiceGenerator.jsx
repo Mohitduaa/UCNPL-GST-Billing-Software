@@ -982,7 +982,13 @@ export default function InvoiceGenerator({ onBack, profile: profileProp, editing
   const [allProfiles, setAllProfiles] = useState([]);
   const [activeProfile, setActiveProfile] = useState(profileProp);
   const profile = activeProfile || profileProp;
-  const [invoiceType, setInvoiceType] = useState(draft?.invoiceType || 'tax-invoice');
+  const isCompositionDealer = (profile?.businessType === 'composition' || profile?.isComposition || getBusinessType() === 'composition');
+  const [invoiceType, setInvoiceType] = useState(() => {
+    if (draft?.invoiceType) return draft.invoiceType;
+    if (editingBill?.invoiceType) return editingBill.invoiceType;
+    if (isCompositionDealer) return 'composition';
+    return 'tax-invoice';
+  });
   // email/phone/isSEZ must be part of initial state — otherwise the SEZ flag
   // set inside ClientModal is silently discarded on save, and reopening the
   // bill can never restore contact fields even if the saved client has them.
@@ -1800,6 +1806,9 @@ export default function InvoiceGenerator({ onBack, profile: profileProp, editing
 
   const handleTypeChange = async (type) => {
     if (isIssuedInvoice) return;
+    if (isCompositionDealer && type === 'tax-invoice') {
+      toast('Composition dealers (Section 10) cannot issue Tax Invoices or collect GST under CGST Rule 5. Please use Composition (Bill of Supply).', 'warning', 8000);
+    }
     setInvoiceType(type);
     const config = INVOICE_TYPES[type];
     // v1.10.14 — honour the per-type prefix override when switching invoice type.
@@ -1853,8 +1862,8 @@ export default function InvoiceGenerator({ onBack, profile: profileProp, editing
   // 194Q / 206C(1H). Not stored in invoiceOptions (it changes with every
   // invoice); fed to the calculation only.
   const clientYtd = useMemo(
-    () => clientYearToDate(allBillsForCredit, client?.name, details?.invoiceDate, editingBill?.id),
-    [allBillsForCredit, client?.name, details?.invoiceDate, editingBill?.id],
+    () => clientYearToDate(allBillsForCredit, client?.name, details?.invoiceDate, editingBill?.id, client?.gstin),
+    [allBillsForCredit, client?.name, client?.gstin, details?.invoiceDate, editingBill?.id],
   );
   const totals = useMemo(() => computeInvoiceTotals({
     items, profile, client, details, showGST, taxInclusive,
@@ -2621,6 +2630,44 @@ export default function InvoiceGenerator({ onBack, profile: profileProp, editing
         // its own record stays empty, or a save would take the stock twice.
         stockApplied: isIssued && (serverCopy?.convertedTo || editingBill.convertedTo) ? {} : stockEffect(items, invoiceType, seedStatus) }
     };
+
+    const changes = stockDelta(stockFrom, bill.data.stockApplied);
+    // Negative stock guard before saving to DB
+    if (!skipStockDeduction) {
+      const allCurrentProducts = await getAllProducts().catch(() => products);
+      const negativeItems = [];
+      for (const [prodId, delta] of Object.entries(changes)) {
+        if (delta < 0) {
+          const prod = allCurrentProducts.find(p => p.id === prodId);
+          if (prod && prod.type !== 'service' && prod.trackStock !== false) {
+            const currentStock = Number(prod.stock) || 0;
+            const projectedStock = currentStock + delta;
+            if (projectedStock < 0) {
+              negativeItems.push({
+                name: prod.name || prodId,
+                current: currentStock,
+                deduct: Math.abs(delta),
+                deficit: Math.abs(projectedStock),
+                unit: prod.unit || 'Nos',
+              });
+            }
+          }
+        }
+      }
+      if (negativeItems.length > 0) {
+        const itemLines = negativeItems.map(i => `• ${i.name}: available ${i.current} ${i.unit}, selling ${i.deduct} ${i.unit} (shortage: ${i.deficit} ${i.unit})`).join('\n');
+        const ok = await confirmAction({
+          title: 'Negative Stock Warning',
+          message: `Saving this invoice will result in negative stock:\n\n${itemLines}\n\nNegative stock may cause physical inventory mismatch and GST audit issues. Proceed anyway?`,
+          confirmLabel: 'Proceed with Negative Stock',
+          cancelLabel: 'Cancel & Review Quantities',
+          tone: 'warning',
+        });
+        if (!ok) {
+          return null;
+        }
+      }
+    }
     // Editing an existing bill → always overwrite. NEW bill on second-and-
     // later save this session → also overwrite (same invoice number, would
     // otherwise 409). NEW bill on first save → no overwrite, so a typo
@@ -2890,7 +2937,6 @@ export default function InvoiceGenerator({ onBack, profile: profileProp, editing
     // proformas do nothing). Editing 10 -> 15 takes 5 more; saving again moves
     // nothing. Saves run one at a time (saveInvoiceToDB), so two can never
     // start from the same record.
-    const changes = stockDelta(stockFrom, bill.data.stockApplied);
     const moved = await applyStockChanges(changes);
     if (moved.length) {
       setProducts(await getAllProducts());
@@ -4355,6 +4401,11 @@ export default function InvoiceGenerator({ onBack, profile: profileProp, editing
               </p>
             )}
             <p className="type-desc">{typeConfig?.description}</p>
+            {isCompositionDealer && (
+              <div style={{ marginTop: '0.5rem', padding: '0.5rem 0.75rem', background: '#eff6ff', border: '1px solid #93c5fd', borderRadius: '6px', fontSize: '0.78rem', color: '#1e40af' }}>
+                ℹ️ <strong>Composition Scheme (Section 10):</strong> Under CGST Rule 5, composition dealers cannot collect GST and must issue a <strong>Composition (Bill of Supply)</strong>.
+              </div>
+            )}
 
             {/* Goods / Services / Mixed selector — drives default line-item unit
                 (Hrs vs Nos) and filters the unit dropdown. Stays out of the way
@@ -5172,6 +5223,22 @@ export default function InvoiceGenerator({ onBack, profile: profileProp, editing
                     <option value="dispatched">Dispatched</option>
                     <option value="invoiced">Invoiced</option>
                     <option value="cancelled">Cancelled</option>
+                  </select>
+                </div>
+              )}
+              {invoiceType === 'delivery-challan' && (
+                <div className="form-group">
+                  <label className="form-label">Transportation Purpose (Rule 55)</label>
+                  <select
+                    className="form-input"
+                    value={details.challanPurpose || 'job-work'}
+                    onChange={(e) => setDetails({ ...details, challanPurpose: e.target.value })}
+                  >
+                    <option value="job-work">Supply for Job Work (Rule 55(1)(b))</option>
+                    <option value="supply-on-approval">Supply on Approval / Sale on Return (Rule 55(1)(c))</option>
+                    <option value="exhibition">Exhibition or Demonstration (Rule 55(1)(c))</option>
+                    <option value="own-use">Own Use / Branch Transit (Rule 55(1)(c))</option>
+                    <option value="others">Other (Not by way of supply)</option>
                   </select>
                 </div>
               )}

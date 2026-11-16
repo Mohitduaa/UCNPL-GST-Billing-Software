@@ -555,9 +555,22 @@ export default function Dashboard({ onNew, onEdit, onPrint, onDuplicate, onConve
 
   const handleCancelInvoice = async (bill) => {
     if (isCancelledBill(bill)) return;
+
+    let einvoiceWarning = '';
+    if (bill.einvoice?.irn) {
+      const ackDateStr = bill.einvoice.ackDate || bill.invoiceDate;
+      const ackDate = ackDateStr ? new Date(ackDateStr) : null;
+      const hoursElapsed = ackDate && !isNaN(ackDate.getTime()) ? (Date.now() - ackDate.getTime()) / (1000 * 60 * 60) : 0;
+      if (hoursElapsed > 24) {
+        einvoiceWarning = '\n\n⚠️ IMPORTANT E-INVOICE NOTICE: IRN for this invoice was generated more than 24 hours ago. Under GST rules, an IRN cannot be cancelled on the government portal (IRP) after 24 hours. You must issue a Credit Note (GSTR-1 Table 9B) to legally cancel this transaction on the GST portal. Cancelling here will only update your local software records.';
+      } else {
+        einvoiceWarning = `\n\n⚠️ E-INVOICE NOTICE: This invoice has an active IRN (${bill.einvoice.irn.substring(0, 10)}...). Remember to also cancel the IRN on einvoice1.gst.gov.in within 24 hours of generation.`;
+      }
+    }
+
     const ok = await confirmAction({
       title: 'Cancel this invoice?',
-      message: `Invoice ${bill.invoiceNumber} for ${bill.clientName} keeps its number but stops counting in totals, reports and GST returns. Stock is restored for any products on it. To undo it, click the Undo cancel arrow among the row's actions.`,
+      message: `Invoice ${bill.invoiceNumber} for ${bill.clientName} keeps its number but stops counting in totals, reports and GST returns. Stock is restored for any products on it. To undo it, click the Undo cancel arrow among the row's actions.${einvoiceWarning}`,
       confirmLabel: 'Cancel invoice',
       tone: 'danger',
     });

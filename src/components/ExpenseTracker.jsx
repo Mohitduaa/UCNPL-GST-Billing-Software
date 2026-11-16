@@ -208,7 +208,11 @@ export default function ExpenseTracker() {
         ...centreFields(form.costCentre, form.costCentreName),
       };
       await saveExpense(expense);
-      toast(editingId ? 'Expense updated' : 'Expense added', 'success');
+      if (form.paymentMode === 'Cash' && parseFloat(form.amount) > 10000) {
+        toast('Expense saved. ⚠️ Cash expense > ₹10,000 is 100% disallowed u/s 40A(3) of Income Tax Act', 'warning', 7000);
+      } else {
+        toast(editingId ? 'Expense updated' : 'Expense added', 'success');
+      }
       closeForm();
       loadExpenses();
     } catch {
@@ -378,6 +382,11 @@ export default function ExpenseTracker() {
                   {PAYMENT_MODES.map(m => <option key={m} value={m}>{m}</option>)}
                 </select>
               </div>
+              {form.paymentMode === 'Cash' && (parseFloat(form.amount) || 0) > 10000 && (
+                <div style={{ gridColumn: 'span 2', padding: '0.6rem 0.85rem', background: '#fffbeb', border: '1px solid #f59e0b', borderRadius: '6px', fontSize: '0.78rem', color: '#92400e', display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+                  <span>⚠️ <strong>Section 40A(3) Income Tax Alert:</strong> Cash payment exceeds ₹10,000 in a single day. 100% of this expense will be disallowed as an Income Tax business deduction. Pay via Bank Transfer / UPI / Cheque to claim deduction.</span>
+                </div>
+              )}
               {ccOn && (
                 <div className="form-group">
                   <label className="form-label" htmlFor="cost-centre">Cost centre</label>

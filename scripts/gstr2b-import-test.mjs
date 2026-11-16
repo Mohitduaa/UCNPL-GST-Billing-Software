@@ -124,8 +124,9 @@ const inv2 = sup1.inv[1];
 const pur2 = convertGstrInvoiceToPurchase(inv2, sup1, userProfile);
 assert.strictEqual(pur2.items.length, 2);
 assert.strictEqual(pur2.taxableAmount, 5000); // 2000 + 3000
-assert.strictEqual(pur2.totalTax, 960); // 360 + 360 + 240
-assert.strictEqual(pur2.totalAmount, 5600); // Wait, 5000 taxable + 720 igst + 240 cess = 5960, val was 5600 -> roundoff
+assert.strictEqual(pur2.totalTax, 720); // 360 + 360 (GST without cess to prevent double-counting in GSTR-3B)
+assert.strictEqual(pur2.totalCess, 240); // 240 cess
+assert.strictEqual(pur2.totalAmount, 5600); // 5000 taxable + 720 igst + 240 cess = 5960, val was 5600 -> roundoff
 console.log('   ✓ Multi-item purchase bill created successfully');
 
 // 4. GSTR-2A Intrastate format

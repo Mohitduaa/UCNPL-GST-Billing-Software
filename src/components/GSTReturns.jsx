@@ -109,6 +109,7 @@ function purchaseBookTotals(p) {
 function buildReconciliation(twoBData, purchases, periodPurchases = purchases) {
   if (!twoBData) return [];
   const twoBSuppliers = twoBData.docdata?.b2b || twoBData.b2b || [];
+  const twoBCdnrSuppliers = twoBData.docdata?.cdnr || twoBData.cdnr || [];
   const rows = [];
 
   // Build a quick-lookup map for the user's purchases keyed on (supplier GSTIN, normalized invoice no.)
@@ -130,9 +131,18 @@ function buildReconciliation(twoBData, purchases, periodPurchases = purchases) {
       const twoBVal = Number(inv.val || 0);
       const itemsList = inv.items || inv.itms || [];
       const twoBTaxable = itemsList.reduce((s, it) => s + Number((it.itm_det || it).txval || 0), 0);
-      const twoBIgst = itemsList.reduce((s, it) => s + Number((it.itm_det || it).igst || 0), 0);
-      const twoBCgst = itemsList.reduce((s, it) => s + Number((it.itm_det || it).cgst || 0), 0);
-      const twoBSgst = itemsList.reduce((s, it) => s + Number((it.itm_det || it).sgst || 0), 0);
+      const twoBIgst = itemsList.reduce((s, it) => {
+        const d = it.itm_det || it;
+        return s + Number(d.iamt ?? d.igst ?? 0);
+      }, 0);
+      const twoBCgst = itemsList.reduce((s, it) => {
+        const d = it.itm_det || it;
+        return s + Number(d.camt ?? d.cgst ?? 0);
+      }, 0);
+      const twoBSgst = itemsList.reduce((s, it) => {
+        const d = it.itm_det || it;
+        return s + Number(d.samt ?? d.sgst ?? 0);
+      }, 0);
 
       if (!book) {
         rows.push({
@@ -175,6 +185,73 @@ function buildReconciliation(twoBData, purchases, periodPurchases = purchases) {
         bookVal: bookTotals.total, bookTaxable: bookTotals.taxable,
         bookIgst, bookCgst, bookSgst,
         itcAvailable: inv.itcavl !== 'N',
+        valDiff, taxableDiff,
+      });
+    });
+  });
+
+  // Also process CDNR (Credit / Debit Notes Registered) from suppliers in GSTR-2B
+  twoBCdnrSuppliers.forEach(sup => {
+    const ctin = (sup.ctin || '').toUpperCase();
+    const supName = sup.trdnm || sup.cname || sup.legal_name || '';
+    (sup.nt || []).forEach(note => {
+      const noteNum = note.nt_num || note.num || note.inum;
+      const key = `${ctin}::${normInv(noteNum)}`;
+      const book = bookByKey.get(key);
+      const twoBVal = Number(note.val || 0);
+      const itemsList = note.items || note.itms || [];
+      const twoBTaxable = itemsList.reduce((s, it) => s + Number((it.itm_det || it).txval || 0), 0);
+      const twoBIgst = itemsList.reduce((s, it) => {
+        const d = it.itm_det || it;
+        return s + Number(d.iamt ?? d.igst ?? 0);
+      }, 0);
+      const twoBCgst = itemsList.reduce((s, it) => {
+        const d = it.itm_det || it;
+        return s + Number(d.camt ?? d.cgst ?? 0);
+      }, 0);
+      const twoBSgst = itemsList.reduce((s, it) => {
+        const d = it.itm_det || it;
+        return s + Number(d.samt ?? d.sgst ?? 0);
+      }, 0);
+
+      if (!book) {
+        rows.push({
+          status: 'twob_only',
+          docType: note.ntty === 'D' ? 'Debit Note' : 'Credit Note',
+          supplier: supName, ctin,
+          invoiceNumber: noteNum, date: note.nt_dt || note.dt || note.idt,
+          twoBVal, twoBTaxable, twoBIgst, twoBCgst, twoBSgst,
+          bookVal: 0, bookTaxable: 0, bookIgst: 0, bookCgst: 0, bookSgst: 0,
+          itcAvailable: note.itcavl !== 'N',
+          rawInv: note,
+          rawSupplier: sup,
+        });
+        return;
+      }
+      matchedBookKeys.add(key);
+
+      const bookTotals = purchaseBookTotals(book);
+      if (book.applyRoundOff && typeof book.roundOff === 'number') {
+        bookTotals.total += book.roundOff;
+      }
+      const bookIgst = book.interstate ? bookTotals.tax : 0;
+      const bookCgst = book.interstate ? 0 : bookTotals.tax / 2;
+      const bookSgst = book.interstate ? 0 : bookTotals.tax / 2;
+
+      const valDiff = Math.abs(twoBVal - bookTotals.total);
+      const taxableDiff = Math.abs(twoBTaxable - bookTotals.taxable);
+      const status = (valDiff <= 1 && taxableDiff <= 1) ? 'matched' : 'amount_mismatch';
+
+      rows.push({
+        status,
+        docType: note.ntty === 'D' ? 'Debit Note' : 'Credit Note',
+        supplier: supName || book.supplierName || '',
+        ctin,
+        invoiceNumber: noteNum, date: note.nt_dt || note.dt,
+        twoBVal, twoBTaxable, twoBIgst, twoBCgst, twoBSgst,
+        bookVal: bookTotals.total, bookTaxable: bookTotals.taxable,
+        bookIgst, bookCgst, bookSgst,
+        itcAvailable: note.itcavl !== 'N',
         valDiff, taxableDiff,
       });
     });
@@ -776,19 +853,24 @@ export default function GSTReturns() {
   const b2cPos = (bill) => getStateCode(bill.data?.details?.placeOfSupply || bill.data?.client?.state || bill.data?.profile?.state || '');
   const b2cTable7 = (() => {
     const rows = {};
-    b2cSmall.forEach(bill => {
+    const addB2cRow = (bill, sign = 1) => {
       const isInter = billIsInterstate(bill);
       const isIntraUT = billIsIntraUT(bill);
       const pos = b2cPos(bill);
-      (bill.data.items || []).forEach(item => {
+      (bill.data?.items || []).forEach(item => {
         const rate = item.taxPercent || 0;
         const key = `${isInter ? 'INTER' : 'INTRA'}_${pos}_${rate}`;
         if (!rows[key]) rows[key] = { inter: isInter, pos, rate, taxable: 0, cgst: 0, sgst: 0, igst: 0, cess: 0 };
         const split = billSplit(bill, item, isInter, !!bill.data?.taxInclusive, isIntraUT);
-        rows[key].taxable += split.taxable; rows[key].cgst += split.cgst; rows[key].sgst += split.sgst + split.utgst;
-        rows[key].igst += split.igst; rows[key].cess += split.cess;
+        rows[key].taxable += sign * split.taxable;
+        rows[key].cgst += sign * split.cgst;
+        rows[key].sgst += sign * (split.sgst + split.utgst);
+        rows[key].igst += sign * split.igst;
+        rows[key].cess += sign * split.cess;
       });
-    });
+    };
+    b2cSmall.forEach(bill => addB2cRow(bill, 1));
+    unregNotes.filter(b => !isLargeNote(b)).forEach(bill => addB2cRow(bill, -1));
     return Object.values(rows).sort((a, b) => (a.inter - b.inter) || a.pos.localeCompare(b.pos) || a.rate - b.rate);
   })();
 
@@ -883,7 +965,28 @@ export default function GSTReturns() {
   // Compensation cess paid on purchases is input tax credit too (GSTR-3B
   // Table 4(A) csamt); it was always reported as 0.
   const itcCessFromPurchases = filteredPurchases.reduce((s, p) => s + purchaseBookTotals(p).cess, 0);
-  // Combined ITC
+
+  // RCM inward supplies liable to reverse charge (Table 3.1(d) & Table 4(A)(3))
+  const rcmPurchases = filteredPurchases.filter(p => !p.reverseCharge);
+  const rcmRaw = rcmPurchases.reduce((acc, p) => ({
+    txval: acc.txval + (Number(p.taxableAmount) || 0),
+    iamt: acc.iamt + (p.interstate ? (Number(p.totalTax) || 0) : 0),
+    camt: acc.camt + (p.interstate ? 0 : (Number(p.totalTax) || 0) / 2),
+    samt: acc.samt + (p.interstate ? 0 : (Number(p.totalTax) || 0) / 2),
+    csamt: acc.csamt + (Number(p.totalCess) || purchaseBookTotals(p).cess),
+  }), { txval: 0, iamt: 0, camt: 0, samt: 0, csamt: 0 });
+  const rcmTotals = {
+    txval: round2(rcmRaw.txval), iamt: round2(rcmRaw.iamt),
+    camt: round2(rcmRaw.camt), samt: round2(rcmRaw.samt), csamt: round2(rcmRaw.csamt),
+  };
+  const rcmCashPayable = {
+    igst: rcmTotals.iamt,
+    camt: rcmTotals.camt,
+    samt: rcmTotals.samt,
+    total: round2(rcmTotals.iamt + rcmTotals.camt + rcmTotals.samt),
+  };
+
+  // Combined ITC (Normal ITC from expenses & non-RCM/regular purchases)
   const itcFromExpenses = {
     cgst: itcFromExpensesOnly.cgst + itcFromPurchases.cgst,
     sgst: itcFromExpensesOnly.sgst + itcFromPurchases.sgst,
@@ -946,6 +1049,14 @@ export default function GSTReturns() {
   if (!profile.gstin) {
     warnings.push({ type: 'error', msg: 'Your business GSTIN is not set. Go to Settings → Company Details to add it.' });
   }
+  b2cTable7.forEach(r => {
+    if (r.taxable < 0) {
+      warnings.push({
+        type: 'warning',
+        msg: `Table 7 (B2CS): Credit notes exceed sales for ${placeOfSupplyLabel(r.pos) || r.pos} (${r.rate}%). Net taxable is -₹${Math.abs(round2(r.taxable))}. The GST portal rejects negative taxable values in Table 7, so it will be clamped to ₹0 on JSON export.`,
+      });
+    }
+  });
   // v1.10.66 (#61) — exports are left out of the GSTR-1 file (see isExportBill).
   // Put first, so the three-message limit on the banner can never hide it.
   if (exportBills.length > 0) {
@@ -1141,31 +1252,44 @@ export default function GSTReturns() {
       // v1.10.31 — GST-M10: RCM inward supplies populated from purchases
       // flagged as reverse-charge (was hardcoded 0 → self-remit RCM liability
       // never reported → interest u/s 50).
-      isup_rev: (() => {
-        // v1.10.74 - only this return period's purchases; was every purchase ever
-        // recorded, so past reverse-charge tax was declared again each period.
-        const rcmPurchases = filteredPurchases.filter(p => !!p.reverseCharge);
-        if (rcmPurchases.length === 0) return { txval: 0, iamt: 0, camt: 0, samt: 0, csamt: 0 };
-        const t = rcmPurchases.reduce((acc, p) => ({
-          txval: acc.txval + (Number(p.taxableAmount) || 0),
-          iamt: acc.iamt + (p.interstate ? (Number(p.totalTax) || 0) : 0),
-          camt: acc.camt + (p.interstate ? 0 : (Number(p.totalTax) || 0) / 2),
-          samt: acc.samt + (p.interstate ? 0 : (Number(p.totalTax) || 0) / 2),
-          csamt: acc.csamt + (Number(p.totalCess) || purchaseBookTotals(p).cess),
-        }), { txval: 0, iamt: 0, camt: 0, samt: 0, csamt: 0 });
-        return {
-          txval: round2(t.txval), iamt: round2(t.iamt),
-          camt: round2(t.camt), samt: round2(t.samt), csamt: round2(t.csamt),
-        };
-      })(),
+      isup_rev: rcmTotals,
       osup_nongst: { txval: round2(nilSum(r => r.treatment === 'nongst')) }, // v1.10.84 - 3.1(e)
+    };
+
+    // Table 3.2 — Inter-state supplies to unregistered persons (offline utility JSON schema)
+    const interStateB2CMap = {};
+    b2cBills.forEach(bill => {
+      const { client, items, details } = bill.data || {};
+      if (!billIsInterstate(bill)) return;
+      const pos = getStateCode(details?.placeOfSupply || client?.state || '');
+      if (!pos) return;
+      (items || []).forEach(item => {
+        if (!interStateB2CMap[pos]) interStateB2CMap[pos] = { pos, txval: 0, iamt: 0 };
+        const split = billSplit(bill, item, true, !!bill.data?.taxInclusive);
+        interStateB2CMap[pos].txval += split.taxable;
+        interStateB2CMap[pos].iamt += split.igst;
+      });
+    });
+    const inter_sup = {
+      unreg_details: Object.values(interStateB2CMap).map(r => ({
+        pos: r.pos,
+        txval: round2(r.txval),
+        iamt: round2(r.iamt),
+      })),
+      comp_details: [],
+      uin_details: [],
     };
 
     const itc_elg = {
       itc_avl: [
         { ty: 'IMPG', iamt: 0, camt: 0, samt: 0, csamt: 0 },
         { ty: 'IMPS', iamt: 0, camt: 0, samt: 0, csamt: 0 },
-        { ty: 'ISRC', iamt: 0, camt: 0, samt: 0, csamt: 0 },
+        { ty: 'ISRC',
+          iamt: rcmTotals.iamt,
+          camt: rcmTotals.camt,
+          samt: rcmTotals.samt,
+          csamt: rcmTotals.csamt,
+        },
         { ty: 'ISD',  iamt: 0, camt: 0, samt: 0, csamt: 0 },
         { ty: 'OTH',
           iamt: round2(itcFromExpenses.igst),
@@ -1197,7 +1321,7 @@ export default function GSTReturns() {
       gstin, ret_period,
       version: 'GST3.0.4',
       hash: 'hash',
-      sup_details, itc_elg, inward_sup,
+      sup_details, inter_sup, itc_elg, inward_sup,
     };
     const blob = new Blob([JSON.stringify(gstr3b, null, 2)], { type: 'application/json' });
     const url = URL.createObjectURL(blob);
@@ -1409,7 +1533,21 @@ export default function GSTReturns() {
       nt_num: bill.invoiceNumber, nt_dt: formatDateGST(bill.invoiceDate), val: bill.data?.totals?.total || 0,
       wopay: exportWopay(bill), lines: exportLines(bill),
     })));
-    const b2csArr = Object.values(b2csMap).map(d => ({ ...d, txval: round2(d.txval), iamt: round2(d.iamt), camt: round2(d.camt), samt: round2(d.samt), csamt: round2(d.csamt) }));
+    let hasNegativeB2cs = false;
+    const b2csArr = Object.values(b2csMap).map(d => {
+      if (d.txval < 0) hasNegativeB2cs = true;
+      return {
+        ...d,
+        txval: Math.max(0, round2(d.txval)),
+        iamt: Math.max(0, round2(d.iamt)),
+        camt: Math.max(0, round2(d.camt)),
+        samt: Math.max(0, round2(d.samt)),
+        csamt: Math.max(0, round2(d.csamt)),
+      };
+    });
+    if (hasNegativeB2cs) {
+      toast('Table 7 (B2CS) has negative net taxable sales from credit notes. Values were clamped to 0 to prevent GST portal rejection.', 'warning', 8000);
+    }
 
     const b2clMap = {};
     b2cLarge.forEach(bill => {
@@ -1502,7 +1640,7 @@ export default function GSTReturns() {
 
   // ========== RENDER ==========
   const totalTax = grandTotals.cgst + grandTotals.sgst + grandTotals.igst;
-  const netPayable = netTax.igst + netTax.cgst + netTax.sgst;
+  const netPayable = round2(netTax.igst + netTax.cgst + netTax.sgst + rcmCashPayable.total);
 
   return (
     <div className="dashboard-container">
@@ -1911,6 +2049,7 @@ export default function GSTReturns() {
                   <tr><td className="font-medium">(a) Outward taxable supplies (other than zero-rated, nil-rated and exempted)</td><td style={{ textAlign: 'right' }}>{formatCurrency(outward31a.taxable)}</td><td style={{ textAlign: 'right' }}>{formatCurrency(outward31a.igst)}</td><td style={{ textAlign: 'right' }}>{formatCurrency(outward31a.cgst)}</td><td style={{ textAlign: 'right' }}>{formatCurrency(outward31a.sgst)}</td></tr>
                   <tr><td className="font-medium">(b) Zero-rated supplies (exports, SEZ)</td><td style={{ textAlign: 'right' }}>{formatCurrency(exportTotals.taxable)}</td><td style={{ textAlign: 'right' }}>{formatCurrency(exportTotals.igst)}</td><td style={{ textAlign: 'right' }}>{formatCurrency(0)}</td><td style={{ textAlign: 'right' }}>{formatCurrency(0)}</td></tr>
                   <tr><td className="font-medium">(c) Other outward supplies (nil rated, exempted)</td><td style={{ textAlign: 'right' }}>{formatCurrency(0)}</td><td colSpan={3} style={{ textAlign: 'center', color: 'var(--text-muted)' }}>N/A</td></tr>
+                  <tr><td className="font-medium">(d) Inward supplies (liable to reverse charge)</td><td style={{ textAlign: 'right' }}>{formatCurrency(rcmTotals.txval)}</td><td style={{ textAlign: 'right' }}>{formatCurrency(rcmTotals.iamt)}</td><td style={{ textAlign: 'right' }}>{formatCurrency(rcmTotals.camt)}</td><td style={{ textAlign: 'right' }}>{formatCurrency(rcmTotals.samt)}</td></tr>
                 </tbody>
               </table>
             </div>
@@ -1963,8 +2102,9 @@ export default function GSTReturns() {
               <table className="data-table" style={{ minWidth: '500px' }}>
                 <thead><tr><th>Details</th><th style={{ textAlign: 'right' }}>IGST</th><th style={{ textAlign: 'right' }}>CGST</th><th style={{ textAlign: 'right' }}>SGST</th></tr></thead>
                 <tbody>
-                  <tr><td className="font-medium">(A) ITC Available — All other ITC</td><td style={{ textAlign: 'right' }}>{formatCurrency(itcFromExpenses.igst)}</td><td style={{ textAlign: 'right' }}>{formatCurrency(itcFromExpenses.cgst)}</td><td style={{ textAlign: 'right' }}>{formatCurrency(itcFromExpenses.sgst)}</td></tr>
-                  <tr className="font-bold"><td>Net ITC Available</td><td style={{ textAlign: 'right' }}>{formatCurrency(itcFromExpenses.igst)}</td><td style={{ textAlign: 'right' }}>{formatCurrency(itcFromExpenses.cgst)}</td><td style={{ textAlign: 'right' }}>{formatCurrency(itcFromExpenses.sgst)}</td></tr>
+                  <tr><td className="font-medium">(3) Inward supplies liable to reverse charge</td><td style={{ textAlign: 'right' }}>{formatCurrency(rcmTotals.iamt)}</td><td style={{ textAlign: 'right' }}>{formatCurrency(rcmTotals.camt)}</td><td style={{ textAlign: 'right' }}>{formatCurrency(rcmTotals.samt)}</td></tr>
+                  <tr><td className="font-medium">(5) All other ITC (expenses & purchases)</td><td style={{ textAlign: 'right' }}>{formatCurrency(itcFromExpenses.igst)}</td><td style={{ textAlign: 'right' }}>{formatCurrency(itcFromExpenses.cgst)}</td><td style={{ textAlign: 'right' }}>{formatCurrency(itcFromExpenses.sgst)}</td></tr>
+                  <tr className="font-bold"><td>Net ITC Available</td><td style={{ textAlign: 'right' }}>{formatCurrency(itcFromExpenses.igst + rcmTotals.iamt)}</td><td style={{ textAlign: 'right' }}>{formatCurrency(itcFromExpenses.cgst + rcmTotals.camt)}</td><td style={{ textAlign: 'right' }}>{formatCurrency(itcFromExpenses.sgst + rcmTotals.samt)}</td></tr>
                 </tbody>
               </table>
             </div>
@@ -1982,11 +2122,20 @@ export default function GSTReturns() {
                 <tbody>
                   <tr><td className="font-medium">Output Tax Liability</td><td style={{ textAlign: 'right' }}>{formatCurrency(outputTax.igst)}</td><td style={{ textAlign: 'right' }}>{formatCurrency(outputTax.cgst)}</td><td style={{ textAlign: 'right' }}>{formatCurrency(outputTax.sgst)}</td><td style={{ textAlign: 'right' }} className="font-bold">{formatCurrency(outputTax.igst + outputTax.cgst + outputTax.sgst)}</td></tr>
                   <tr><td className="font-medium" style={{ color: '#059669' }}>Less: ITC utilised</td><td style={{ textAlign: 'right', color: '#059669' }}>-{formatCurrency(setOff.used.igst)}</td><td style={{ textAlign: 'right', color: '#059669' }}>-{formatCurrency(setOff.used.cgst)}</td><td style={{ textAlign: 'right', color: '#059669' }}>-{formatCurrency(setOff.used.sgst)}</td><td style={{ textAlign: 'right', color: '#059669' }}>-{formatCurrency(setOff.used.igst + setOff.used.cgst + setOff.used.sgst)}</td></tr>
+                  {rcmCashPayable.total > 0 && (
+                    <tr style={{ color: '#b45309' }}>
+                      <td className="font-medium">+ RCM Tax payable in cash (Sec 49(4))</td>
+                      <td style={{ textAlign: 'right' }}>+{formatCurrency(rcmCashPayable.igst)}</td>
+                      <td style={{ textAlign: 'right' }}>+{formatCurrency(rcmCashPayable.camt)}</td>
+                      <td style={{ textAlign: 'right' }}>+{formatCurrency(rcmCashPayable.samt)}</td>
+                      <td style={{ textAlign: 'right' }} className="font-bold">+{formatCurrency(rcmCashPayable.total)}</td>
+                    </tr>
+                  )}
                 </tbody>
                 <tfoot><tr style={{ fontWeight: 'bold', borderTop: '2px solid var(--border)' }}>
-                  <td>Net Tax Payable</td>
-                  <td style={{ textAlign: 'right' }}>{formatCurrency(netTax.igst)}</td><td style={{ textAlign: 'right' }}>{formatCurrency(netTax.cgst)}</td><td style={{ textAlign: 'right' }}>{formatCurrency(netTax.sgst)}</td>
-                  <td style={{ textAlign: 'right', color: 'var(--primary)', fontSize: '1.1rem' }}>{formatCurrency(netTax.igst + netTax.cgst + netTax.sgst)}</td>
+                  <td>Net Tax Payable in Cash</td>
+                  <td style={{ textAlign: 'right' }}>{formatCurrency(round2(netTax.igst + rcmCashPayable.igst))}</td><td style={{ textAlign: 'right' }}>{formatCurrency(round2(netTax.cgst + rcmCashPayable.camt))}</td><td style={{ textAlign: 'right' }}>{formatCurrency(round2(netTax.sgst + rcmCashPayable.samt))}</td>
+                  <td style={{ textAlign: 'right', color: 'var(--primary)', fontSize: '1.1rem' }}>{formatCurrency(netPayable)}</td>
                 </tr>
                 {hasCarry && (
                   <tr style={{ color: 'var(--text-muted)' }}>
