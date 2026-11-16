@@ -62,7 +62,7 @@ const addrLines = (s) => {
 };
 
 const billType = (bill) => bill?.invoiceType || bill?.data?.invoiceType || 'tax-invoice';
-const sellerGstinOf = (bill) => upper(bill?.data?.profile?.gstin);
+const sellerGstinOf = (bill) => upper(bill?.data?.profile?.gstin || bill?.ownerGstin);
 // Exports and zero-rated supplies under a Letter of Undertaking: the same rules
 // the GSTR-1 export uses (GSTReturns.jsx), so both agree on every invoice.
 // An invoice whose terms say LUT but which charges GST is refused below (its
@@ -295,9 +295,9 @@ export const buildEInvoice = (bill, opts = {}) => {
     ValDtls: { AssVal, CgstVal, SgstVal, IgstVal, CesVal, Discount, OthChrg, RndOffAmt, TotInvVal },
   };
 
-  // A credit note names the invoice it corrects, when that invoice is in the app.
+  // A credit or debit note names the invoice it corrects, when that invoice is in the app.
   const ref = upper(details.originalInvoiceRef);
-  const orig = typ === 'CRN' && ref ? (opts.bills || []).find((b) => upper(b.invoiceNumber) === ref
+  const orig = ['CRN', 'DBN'].includes(typ) && ref ? (opts.bills || []).find((b) => upper(b.invoiceNumber) === ref
     && billType(b) === 'tax-invoice' && sellerGstinOf(b) === sGstin) : null;
   if (orig && irpDate(orig.invoiceDate)) {
     doc.RefDtls = { PrecDocDtls: [{ InvNo: clean(orig.invoiceNumber), InvDt: irpDate(orig.invoiceDate) }] };

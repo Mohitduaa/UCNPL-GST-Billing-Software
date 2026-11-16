@@ -979,9 +979,11 @@ export default function GSTReturns() {
   const regularPurchases = filteredPurchases.filter(p => !p.reverseCharge);
 
   // ITC from regular purchases (excluding RCM and blocked ITC u/s 17(5))
+  // Purchase returns (kind: 'return') reduce eligible ITC as input tax reversals.
   const itcFromPurchases = regularPurchases.reduce((acc, p) => {
     if (p.isBlockedItc) return acc;
-    const tax = p.totalTax || purchaseBookTotals(p).tax;
+    const sign = p.kind === 'return' ? -1 : 1;
+    const tax = (p.totalTax || purchaseBookTotals(p).tax) * sign;
     if (p.interstate) {
       return { cgst: acc.cgst, sgst: acc.sgst, igst: acc.igst + tax };
     }
@@ -992,7 +994,8 @@ export default function GSTReturns() {
   // Compensation cess paid on regular purchases (excluding blocked ITC)
   const itcCessFromPurchases = regularPurchases.reduce((s, p) => {
     if (p.isBlockedItc) return s;
-    return s + (Number(p.totalCess) || purchaseBookTotals(p).cess);
+    const sign = p.kind === 'return' ? -1 : 1;
+    return s + ((Number(p.totalCess) || purchaseBookTotals(p).cess) * sign);
   }, 0);
 
   // Section 17(5) Blocked / Ineligible ITC from expenses and purchases
@@ -1004,8 +1007,9 @@ export default function GSTReturns() {
   }, { cgst: 0, sgst: 0, igst: 0, cess: 0 });
 
   const blockedItcPurchases = regularPurchases.filter(p => !!p.isBlockedItc).reduce((acc, p) => {
-    const tax = Number(p.totalTax) || purchaseBookTotals(p).tax;
-    const cess = Number(p.totalCess) || purchaseBookTotals(p).cess;
+    const sign = p.kind === 'return' ? -1 : 1;
+    const tax = (Number(p.totalTax) || purchaseBookTotals(p).tax) * sign;
+    const cess = (Number(p.totalCess) || purchaseBookTotals(p).cess) * sign;
     if (p.interstate) return { cgst: acc.cgst, sgst: acc.sgst, igst: acc.igst + tax, cess: acc.cess + cess };
     const half = Math.round((tax / 2) * 100) / 100;
     return { cgst: acc.cgst + half, sgst: acc.sgst + (tax - half), igst: acc.igst, cess: acc.cess + cess };
@@ -1020,13 +1024,15 @@ export default function GSTReturns() {
 
   // Table 5 Inward Exempt/Nil-Rated/Non-GST Supplies
   const inwardExempt = regularPurchases.filter(p => (Number(p.totalTax) || purchaseBookTotals(p).tax) === 0 && !p.nonGst).reduce((acc, p) => {
-    const val = Number(p.taxableAmount) || purchaseBookTotals(p).taxable || Number(p.totalAmount) || 0;
+    const sign = p.kind === 'return' ? -1 : 1;
+    const val = (Number(p.taxableAmount) || purchaseBookTotals(p).taxable || Number(p.totalAmount) || 0) * sign;
     if (p.interstate) return { inter: acc.inter + val, intra: acc.intra };
     return { inter: acc.inter, intra: acc.intra + val };
   }, { inter: 0, intra: 0 });
 
   const inwardNonGst = regularPurchases.filter(p => !!p.nonGst).reduce((acc, p) => {
-    const val = Number(p.taxableAmount) || purchaseBookTotals(p).taxable || Number(p.totalAmount) || 0;
+    const sign = p.kind === 'return' ? -1 : 1;
+    const val = (Number(p.taxableAmount) || purchaseBookTotals(p).taxable || Number(p.totalAmount) || 0) * sign;
     if (p.interstate) return { inter: acc.inter + val, intra: acc.intra };
     return { inter: acc.inter, intra: acc.intra + val };
   }, { inter: 0, intra: 0 });
@@ -1320,8 +1326,9 @@ export default function GSTReturns() {
     };
 
     // Table 3.2 — Inter-state supplies to unregistered persons (offline utility JSON schema)
+    // Net of unregistered credit notes (-1) and debit notes (+1)
     const interStateB2CMap = {};
-    b2cBills.forEach(bill => {
+    const addB2cTo32Map = (bill, sign) => {
       const { client, items, details } = bill.data || {};
       if (!billIsInterstate(bill)) return;
       const pos = getStateCode(details?.placeOfSupply || client?.state || '');
@@ -1329,9 +1336,13 @@ export default function GSTReturns() {
       (items || []).forEach(item => {
         if (!interStateB2CMap[pos]) interStateB2CMap[pos] = { pos, txval: 0, iamt: 0 };
         const split = billSplit(bill, item, true, !!bill.data?.taxInclusive);
-        interStateB2CMap[pos].txval += split.taxable;
-        interStateB2CMap[pos].iamt += split.igst;
+        interStateB2CMap[pos].txval += sign * split.taxable;
+        interStateB2CMap[pos].iamt += sign * split.igst;
       });
+    };
+    b2cBills.forEach(bill => addB2cTo32Map(bill, 1));
+    allNotes.filter(b => !b.data?.client?.gstin && !isExportBill(b)).forEach(bill => {
+      addB2cTo32Map(bill, bill.invoiceType === 'debit-note' ? 1 : -1);
     });
     const inter_sup = {
       unreg_details: Object.values(interStateB2CMap).map(r => ({
@@ -1601,6 +1612,7 @@ export default function GSTReturns() {
     allNotes.filter(isExportBill).forEach(bill => cdnurArr.push(exportNote({
       nt_num: bill.invoiceNumber, nt_dt: formatDateGST(bill.invoiceDate), val: bill.data?.totals?.total || 0,
       wopay: exportWopay(bill), lines: exportLines(bill),
+      ntty: bill.invoiceType === 'debit-note' ? 'D' : 'C',
     })));
     let hasNegativeB2cs = false;
     const b2csArr = Object.values(b2csMap).map(d => {
@@ -2150,20 +2162,22 @@ export default function GSTReturns() {
           {/* Table 3.2 — Inter-state Supplies */}
           {(() => {
             const interStateB2C = {};
-            b2cBills.forEach(bill => {
-              const { client, items, details } = bill.data;
+            const addB2cToTable32 = (bill, sign) => {
+              const { client, items, details } = bill.data || {};
               const isInter = billIsInterstate(bill);
               if (!isInter) return;
               const pos = getStateCode(details?.placeOfSupply || client?.state || '');
               const posName = client?.state || pos;
               (items || []).forEach(item => {
                 if (!interStateB2C[posName]) interStateB2C[posName] = { pos: posName, taxable: 0, igst: 0 };
-                // v1.10.74 - pass the tax-inclusive flag like every other call,
-                // or a tax-inclusive bill's taxable value and IGST come out too high.
                 const split = billSplit(bill, item, true, !!bill.data?.taxInclusive);
-                interStateB2C[posName].taxable += split.taxable;
-                interStateB2C[posName].igst += split.igst;
+                interStateB2C[posName].taxable += sign * split.taxable;
+                interStateB2C[posName].igst += sign * split.igst;
               });
+            };
+            b2cBills.forEach(bill => addB2cToTable32(bill, 1));
+            allNotes.filter(b => !b.data?.client?.gstin && !isExportBill(b)).forEach(bill => {
+              addB2cToTable32(bill, bill.invoiceType === 'debit-note' ? 1 : -1);
             });
             const rows = Object.values(interStateB2C);
             if (rows.length === 0) return null;

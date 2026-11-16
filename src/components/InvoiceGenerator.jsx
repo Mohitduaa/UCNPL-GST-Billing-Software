@@ -2042,6 +2042,11 @@ export default function InvoiceGenerator({ onBack, profile: profileProp, editing
           return updated;
         }
 
+        const targetUnit = found.unit || 'Nos';
+        const secUnit = (found.secondaryUnit && Number(found.conversionFactor) > 0) ? found.secondaryUnit : '';
+        const convFactor = (found.secondaryUnit && Number(found.conversionFactor) > 0) ? Number(found.conversionFactor) : null;
+        const secRate = (found.secondaryUnit && Number(found.conversionFactor) > 0 && found.secondaryRate !== undefined && found.secondaryRate !== null && found.secondaryRate !== '') ? Number(found.secondaryRate) : null;
+
         if (prev.length === 1 && !prev[0].name && !prev[0].rate) {
           const first = prev[0];
           toast(`Scanned: ${found.name} (Qty: 1)`, 'success', 2000);
@@ -2052,9 +2057,16 @@ export default function InvoiceGenerator({ onBack, profile: profileProp, editing
             quantity: 1,
             baseQuantity: 1,
             rate: salePrice,
+            baseRate: salePrice,
             mrp: (found.mrp !== undefined && found.mrp !== null && found.mrp !== '') ? found.mrp : (first.mrp ?? ''),
             taxPercent: found.taxPercent ?? defaultTaxRate,
-            unit: found.unit || first.unit || 'Nos',
+            gstTreatment: found.gstTreatment || '',
+            unit: targetUnit,
+            baseUnit: targetUnit,
+            selectedUnit: targetUnit,
+            secondaryUnit: secUnit,
+            conversionFactor: convFactor,
+            secondaryRate: secRate,
             productId: found.id,
             trackSerial: !!found.trackSerial,
             warrantyMonths: wMonths > 0 ? wMonths : 0,
@@ -2071,12 +2083,19 @@ export default function InvoiceGenerator({ onBack, profile: profileProp, editing
           hsn: found.hsn || '',
           quantity: 1,
           baseQuantity: 1,
-          unit: found.unit || 'Nos',
+          unit: targetUnit,
+          baseUnit: targetUnit,
+          selectedUnit: targetUnit,
+          secondaryUnit: secUnit,
+          conversionFactor: convFactor,
+          secondaryRate: secRate,
           rate: salePrice,
+          baseRate: salePrice,
           mrp: (found.mrp !== undefined && found.mrp !== null && found.mrp !== '') ? found.mrp : '',
           discount: 0,
           taxPercent: found.taxPercent ?? defaultTaxRate,
           cessPercent: 0,
+          gstTreatment: found.gstTreatment || '',
           productId: found.id,
           trackSerial: !!found.trackSerial,
           warrantyMonths: wMonths > 0 ? wMonths : 0,

@@ -735,7 +735,8 @@ const InvoicePreview = React.forwardRef(({ profile: profileProp, client, details
                 <span style={{ textAlign: 'right' }}>{isVeryNarrow ? 'Amt' : 'Amount'}</span>
               </div>
               {(items || []).map((item, idx) => {
-                const amount = (Number(item.quantity) || 0) * (Number(item.rate) || 0);
+                const lc = lineCalc(item);
+                const amount = lc.grossAfterDiscount;
                 const qty = Number(item.quantity) || 0;
                 const rate = Number(item.rate) || 0;
                 // v1.10.83 - no "+18%" on an export under LUT: no tax is charged.
@@ -749,6 +750,7 @@ const InvoicePreview = React.forwardRef(({ profile: profileProp, client, details
                   ? `${sizeHasDims(item.size) ? `${sizeLabel(item.size)} x ${sizePieces(item)} = ` : ''}${lineSqft(item)} sqft`
                   : item.unit === 'NA' ? '' : `${qty}${unitBit}`;
                 const showLineRate = showRate && !item.size?.manual;
+                const discBit = lc.discount > 0 ? ` (Disc: -${currencySymbol}${lc.discount.toFixed(2)})` : '';
                 return (
                   <div key={idx} style={{ marginBottom: 5, fontSize: '0.95em' }}>
                     <div style={{ fontWeight: strongWeight, wordBreak: 'break-word' }}>
@@ -773,10 +775,10 @@ const InvoicePreview = React.forwardRef(({ profile: profileProp, client, details
                     }}>
                       <span style={{ wordBreak: 'break-word' }}>
                         {cap(showLineRate
-                          ? `${qtyBit ? `${qtyBit} × ` : ''}${currencySymbol}${rate.toFixed(2)}${tax}${hsnBit}`
-                          : `${qtyBit}${hsnBit}`.trim())}
+                          ? `${qtyBit ? `${qtyBit} × ` : ''}${currencySymbol}${rate.toFixed(2)}${tax}${discBit}${hsnBit}`
+                          : `${qtyBit}${discBit}${hsnBit}`.trim())}
                       </span>
-                      <span style={{ textAlign: 'right', fontWeight: strongWeight }}>{currencySymbol}{amount.toFixed(2)}</span>
+                      <span style={{ textAlign: 'right', fontWeight: strongWeight }}>{amount < 0 ? '-' : ''}{currencySymbol}{Math.abs(amount).toFixed(2)}</span>
                     </div>
                   </div>
                 );

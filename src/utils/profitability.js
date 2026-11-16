@@ -124,7 +124,15 @@ export function calculateBillWiseProfitList(bills = [], products = []) {
 
       const costPrice = Number(p?.purchasePrice) || 0;
       if (costPrice > 0) {
-        billCost += sign * qty * costPrice;
+        let baseQ = qty;
+        if (it.baseQuantity !== undefined && it.baseQuantity !== null && !isNaN(Number(it.baseQuantity)) && Number(it.baseQuantity) !== 0) {
+          baseQ = Number(it.baseQuantity);
+        } else if (p?.secondaryUnit && it?.unit && String(it.unit).trim().toLowerCase() === String(p.secondaryUnit).trim().toLowerCase() && Number(p.conversionFactor) > 0) {
+          baseQ = qty * Number(p.conversionFactor);
+        } else if (it.secondaryUnit && it.unit && String(it.unit).trim().toLowerCase() === String(it.secondaryUnit).trim().toLowerCase() && Number(it.conversionFactor) > 0) {
+          baseQ = qty * Number(it.conversionFactor);
+        }
+        billCost += sign * baseQ * costPrice;
         hasCost = true;
       }
     }

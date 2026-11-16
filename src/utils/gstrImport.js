@@ -50,9 +50,10 @@ export function extractGstrItems(inv) {
 export function convertGstrInvoiceToPurchase(inv, supplier = {}, profile = {}) {
   const ctin = String(supplier.ctin || supplier.gstin || '').trim().toUpperCase();
   const supName = String(supplier.trdnm || supplier.cname || supplier.legal_name || supplier.name || ctin).trim();
-  const rawDate = inv.dt || inv.idt || '';
+  const rawDate = inv.dt || inv.idt || inv.nt_dt || '';
   const date = toIsoDate(rawDate) || localToday();
-  const invoiceNumber = String(inv.inum || '').trim();
+  const invoiceNumber = String(inv.inum || inv.nt_num || '').trim();
+  const isCreditNote = inv.ntty === 'C';
 
   const items = extractGstrItems(inv);
 
@@ -107,7 +108,8 @@ export function convertGstrInvoiceToPurchase(inv, supplier = {}, profile = {}) {
     roundOff,
     paymentStatus: 'Unpaid',
     interstate: isInterstate,
-    note: `Auto-imported from GSTR-2B/2A`,
+    ...(isCreditNote ? { kind: 'return' } : {}),
+    note: isCreditNote ? 'Auto-imported credit note from GSTR-2B/2A' : `Auto-imported from GSTR-2B/2A`,
     importedAt: new Date().toISOString(),
     source: 'gstr2b',
   };
@@ -130,10 +132,12 @@ export function parseGstrJsonToPurchases(jsonTextOrObj, { existingPurchases = []
   // Handle wrapped { data: { docdata: ... } } or { data: { b2b: ... } }
   if (root?.data) root = root.data;
 
-  // Extract suppliers list from B2B
-  const suppliers = root?.docdata?.b2b || root?.b2b || [];
-  if (!Array.isArray(suppliers) || suppliers.length === 0) {
-    throw new Error('No B2B invoices found in this file (expected docdata.b2b or b2b array).');
+  // Extract suppliers list from B2B and inward CDNR (supplier credit/debit notes)
+  const b2bSuppliers = root?.docdata?.b2b || root?.b2b || [];
+  const cdnrSuppliers = root?.docdata?.cdnr || root?.cdnr || [];
+  if ((!Array.isArray(b2bSuppliers) || b2bSuppliers.length === 0) &&
+      (!Array.isArray(cdnrSuppliers) || cdnrSuppliers.length === 0)) {
+    throw new Error('No B2B invoices or Credit/Debit notes found in this file (expected docdata.b2b or docdata.cdnr).');
   }
 
   // Key for matching booked purchases: GSTIN + normalized invoiceNumber
@@ -144,13 +148,17 @@ export function parseGstrJsonToPurchases(jsonTextOrObj, { existingPurchases = []
   const toImport = [];
   const skipped = [];
 
-  for (const sup of suppliers) {
+  const suppliersWithDocs = [
+    ...(Array.isArray(b2bSuppliers) ? b2bSuppliers.map(s => ({ sup: s, docs: s.inv || [] })) : []),
+    ...(Array.isArray(cdnrSuppliers) ? cdnrSuppliers.map(s => ({ sup: s, docs: s.nt || s.inv || [] })) : []),
+  ];
+
+  for (const { sup, docs } of suppliersWithDocs) {
     const ctin = (sup.ctin || sup.gstin || '').toUpperCase();
     const supName = sup.trdnm || sup.cname || sup.legal_name || ctin;
-    const invList = sup.inv || [];
 
-    for (const inv of invList) {
-      const invNum = inv.inum || '';
+    for (const inv of docs) {
+      const invNum = inv.inum || inv.nt_num || '';
       const key = `${ctin}::${normInv(invNum)}`;
       const label = `${supName} (${invNum})`;
 

@@ -136,9 +136,9 @@ export function expTable(invoices) {
 
 // A credit note on an export goes in cdnur as EXPWP / EXPWOP, with no place of
 // supply and its items wrapped like the other note tables.
-export function exportNote({ nt_num, nt_dt, val, wopay, lines }) {
+export function exportNote({ nt_num, nt_dt, val, wopay, lines, ntty = 'C' }) {
   return {
-    typ: wopay ? 'EXPWOP' : 'EXPWP', ntty: 'C', nt_num, nt_dt, val: r2(val),
+    typ: wopay ? 'EXPWOP' : 'EXPWP', ntty: ntty === 'D' ? 'D' : 'C', nt_num, nt_dt, val: r2(val),
     itms: exportItems(lines, wopay).map(({ rt, txval, iamt, csamt }, i) => ({ num: i + 1, itm_det: { rt, txval, iamt, csamt } })),
   };
 }
