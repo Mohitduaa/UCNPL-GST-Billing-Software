@@ -2657,3 +2657,18 @@ export function getDeliveryDueBadge(expectedDate) {
   };
 }
 
+// Canonical State Machine re-exports
+export {
+  DOCUMENT_STATES,
+  DOCUMENT_ACTIONS,
+  EINVOICE_STATES,
+  PO_STATES,
+  CASH_TALLY_STATES,
+  getDocumentState,
+  canPerformDocumentAction,
+  getEInvoiceState,
+  getPurchaseOrderState,
+  getCashTallyState,
+  explainDocumentState,
+} from './utils/stateMachines.js';
+

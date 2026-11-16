@@ -3,7 +3,7 @@ import { FileText, Trash2, Plus, IndianRupee, Receipt, Edit3, TrendingUp, Search
 import HelpButton from './HelpButton';
 import { useAuth } from '../utils/authContext.jsx';
 import { getAllBills, saveBill, getAllProducts, applyStockChanges, getProfile, getAllClients, getStockAlertSettings, saveReceipt, deleteReceipt, getAllReceipts, markSavedPdfCancelled, getEnabledModules, trashBill, getTrashedBills, restoreBillFromTrash, purgeTrashedBill } from '../store';
-import { formatCurrency, INVOICE_TYPES, getFYOptions, numberToWords, belongsToProfile, salesSign, isCancelledBill, markPaidPatch, markUnpaidPatch, stockEffect, appliedStock, stockDelta, SALES_INVOICE_TYPES, localToday, amountDue, paymentStatusFor, isModuleEnabled, TDS_SECTIONS, findLowStock, trackedStock, billMatchesSearch } from '../utils';
+import { formatCurrency, INVOICE_TYPES, getFYOptions, numberToWords, belongsToProfile, salesSign, isCancelledBill, markPaidPatch, markUnpaidPatch, stockEffect, appliedStock, stockDelta, SALES_INVOICE_TYPES, localToday, amountDue, paymentStatusFor, isModuleEnabled, TDS_SECTIONS, findLowStock, trackedStock, billMatchesSearch, getDocumentState, getEInvoiceState, DOCUMENT_ACTIONS, DOCUMENT_STATES, EINVOICE_STATES } from '../utils';
 import { billInInr, billCurrency as fxBillCurrency, baseCurrencyOf } from '../utils/fx';
 import { withClientTds } from '../utils/tdsTcs';
 import { prepareEInvoices, parseIrpResponse, matchIrnEntries, downloadJson, einvoiceFileName } from '../utils/einvoice';
@@ -1947,14 +1947,16 @@ export default function Dashboard({ onNew, onEdit, onPrint, onDuplicate, onConve
               </thead>
               <tbody>
                 {filtered.map(bill => {
+                  const docState = getDocumentState(bill);
+                  const einvState = getEInvoiceState(bill);
                   const status = bill.status || 'unpaid';
                   const sc = STATUS_CONFIG[status] || STATUS_CONFIG.unpaid;
                   // v1.10.76 (#83) - only real sales get paid, so only they get the
                   // Paid / Unpaid / Partial menu (and can be overdue).
-                  const tracksPayment = SALES_INVOICE_TYPES.includes(bill.invoiceType || 'tax-invoice');
-                  const readOnly = status === 'cancelled' || !!bill.convertedTo;
-                  const isOverdue = tracksPayment && status !== 'paid' && status !== 'cancelled' && bill.data?.details?.dueDate && new Date(bill.data.details.dueDate) < new Date();
-                  const daysOverdue = isOverdue ? Math.floor((new Date() - new Date(bill.data.details.dueDate)) / 86400000) : 0;
+                  const tracksPayment = docState.isSale;
+                  const readOnly = docState.isReadOnly;
+                  const isOverdue = docState.state === DOCUMENT_STATES.OVERDUE;
+                  const daysOverdue = isOverdue && bill.data?.details?.dueDate ? Math.floor((new Date() - new Date(bill.data.details.dueDate)) / 86400000) : 0;
                   const billCurrency = bill.currency || bill.data?.invoiceOptions?.currency || 'INR';
                   return (
                     <tr key={bill.id} className={isOverdue || status === 'overdue' ? 'row-overdue' : ''}
@@ -1965,7 +1967,22 @@ export default function Dashboard({ onNew, onEdit, onPrint, onDuplicate, onConve
                       </td>
                       {visibleColumns.date && <td className="text-muted">{new Date(bill.invoiceDate).toLocaleDateString('en-IN')}</td>}
                       {visibleColumns.invoice && <td><span className="invoice-badge">{bill.invoiceNumber}</span>
-                        {bill.einvoice?.irn && <span title={`IRN ${bill.einvoice.irn}`} style={{ marginLeft: 6, fontSize: '0.65rem', fontWeight: 700, color: '#059669' }}>IRN</span>}</td>}
+                        {einvState.irn && (
+                          <span
+                            title={einvState.canCancelOnPortal
+                              ? `IRN Active (${einvState.hoursRemaining}h window remaining to cancel on IRP)`
+                              : `IRN Active (>24h locked on IRP, reverse via Credit Note)`}
+                            style={{
+                              marginLeft: 6,
+                              fontSize: '0.65rem',
+                              fontWeight: 700,
+                              color: einvState.canCancelOnPortal ? '#059669' : '#047857',
+                              cursor: 'help',
+                            }}
+                          >
+                            IRN
+                          </span>
+                        )}</td>}
                       {visibleColumns.type && <td><span className="type-badge">{(INVOICE_TYPES[bill.invoiceType || 'tax-invoice'])?.label}</span></td>}
                       {visibleColumns.client && <td className="font-medium td-client" title={bill.clientName}>
                         {bill.clientName}
@@ -1988,9 +2005,13 @@ export default function Dashboard({ onNew, onEdit, onPrint, onDuplicate, onConve
                             menu is locked, with Undo to bring it back. */}
                         {status === 'cancelled' ? (
                           <span className="type-badge" style={{ background: sc.bg, color: sc.color }}>Cancelled</span>
+                        ) : bill.convertedTo ? (
+                          <span className="type-badge" style={{ background: '#e0e7ff', color: '#4338ca', fontWeight: 600 }} title={`Converted to ${bill.convertedTo}`}>
+                            Converted
+                          </span>
                         ) : !tracksPayment ? (
-                          <span className="type-badge" title={bill.convertedTo ? `Converted to ${bill.convertedTo}` : ''}>
-                            {bill.convertedTo ? 'Converted' : bill.invoiceType === 'credit-note' ? 'Issued' : 'Open'}
+                          <span className="type-badge" title={bill.invoiceType === 'credit-note' ? 'Issued' : 'Open'}>
+                            {bill.invoiceType === 'credit-note' ? 'Issued' : 'Open'}
                           </span>
                         ) : <>
                         <select className="status-select" value={isOverdue && status !== 'overdue' ? 'overdue' : status}
@@ -2026,8 +2047,8 @@ export default function Dashboard({ onNew, onEdit, onPrint, onDuplicate, onConve
                             <button className="icon-btn icon-btn-green" onClick={() => openPaymentModal(bill)}
                               title={tracksPayment && !readOnly ? 'Payment' : 'Payment history'}><IndianRupee size={15} /></button>
                           )}
-                          {/* v1.10.76 (#83) - gone once it has been converted (bill.convertedTo) */}
-                          {!readOnly && ['quotation', 'proforma', 'delivery-challan', 'sales-order'].includes(bill.invoiceType) && !bill.convertedTo && (
+                          {/* Convert button guarded cleanly by canonical state machine */}
+                          {docState.can(DOCUMENT_ACTIONS.CONVERT_TO_INVOICE).allowed && (
                             <button className="icon-btn icon-btn-green" onClick={() => onConvert(bill)} title="Convert to Tax Invoice"><FileText size={15} /></button>
                           )}
                           {/* v1.10.77 (#86) - cancelled and converted documents are read-only:
