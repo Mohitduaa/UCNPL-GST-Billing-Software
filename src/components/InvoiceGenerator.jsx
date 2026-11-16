@@ -2950,7 +2950,7 @@ export default function InvoiceGenerator({ onBack, profile: profileProp, editing
     }
     // GSTR-1 refuses invoice and credit-note numbers over 16 characters
     // (letters, digits, - and /). Say so now rather than at filing time.
-    if (['tax-invoice', 'credit-note'].includes(invoiceType) && savedNumber && !GST_DOC_NUMBER.test(savedNumber) && !warnedLongNumber.current) {
+    if (['tax-invoice', 'credit-note', 'debit-note'].includes(invoiceType) && savedNumber && !GST_DOC_NUMBER.test(savedNumber) && !warnedLongNumber.current) {
       warnedLongNumber.current = true;
       toast(`${savedNumber} has ${savedNumber.length} characters; GST allows 16, so GSTR-1 will refuse it. Shorten the format in Settings → Invoice Number Format.`, 'warning', 10000);
     }
@@ -4331,7 +4331,7 @@ export default function InvoiceGenerator({ onBack, profile: profileProp, editing
               <Truck size={18} /> E-Way Bill
             </button>
           )}
-          {einvoiceOn && (invoiceType === 'tax-invoice' || invoiceType === 'credit-note') && (
+          {einvoiceOn && (invoiceType === 'tax-invoice' || invoiceType === 'credit-note' || invoiceType === 'debit-note') && (
             <button className="btn btn-secondary" onClick={() => setShowEinvoice({ saved: !!savedId.current })} disabled={saving}
               title="Download the e-invoice JSON, or paste the IRN the portal gave">
               <QrCode size={18} /> E-invoice{einvoice?.irn ? ' ✓' : ''}
@@ -5379,7 +5379,7 @@ export default function InvoiceGenerator({ onBack, profile: profileProp, editing
                   </div>
                 );
               })()}
-              {invoiceType === 'credit-note' && (
+              {['credit-note', 'debit-note'].includes(invoiceType) && (
                 <div className="form-group full-width">
                   <label className="form-label">Original Invoice Reference</label>
                   <input type="text" className="form-input" value={details.originalInvoiceRef}

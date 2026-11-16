@@ -954,6 +954,7 @@ export default function PrintSettings() {
               { key: 'bill-of-supply',  label: 'Bill of Supply',    def: 'BOS'  },
               { key: 'composition',     label: 'Composition',       def: 'COMP' },
               { key: 'credit-note',     label: 'Credit Note',       def: 'CN'   },
+              { key: 'debit-note',      label: 'Debit Note',        def: 'DN'   },
               { key: 'delivery-challan',label: 'Delivery Challan',  def: 'DC'   },
             ].map(({ key, label, def }) => (
               <div key={key} style={{ display: 'grid', gridTemplateColumns: '1fr 130px', gap: '0.5rem', alignItems: 'center', marginBottom: 6 }}>

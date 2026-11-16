@@ -874,4 +874,81 @@ console.log('--- Testing In-Depth Bug Fixes ---');
   console.log('✓ Test 33 Passed: Closing stock correctly unwinds secondary unit purchases');
 }
 
-console.log('All 33 In-Depth Bug Fix verification tests passed 100%!');
+// Test 34: Sales Debit Note (INVOICE_TYPES, salesSign, E-Way Bill DBN, and GSTR-1 ntty D)
+{
+  console.log('Test 34: Sales Debit Note Specification & Accounting Impact');
+  const dnBill = {
+    invoiceType: 'debit-note',
+    status: 'paid',
+    invoiceNumber: 'DN-001',
+    invoiceDate: '2026-11-16',
+    data: {
+      totals: { total: 1180, taxable: 1000, igst: 180 },
+      client: { gstin: '07AAAAA0000A1Z5', state: 'Delhi' },
+      details: { invoiceNumber: 'DN-001', invoiceDate: '2026-11-16', originalInvoiceRef: 'INV-001' },
+      items: [{ name: 'Price revision', quantity: 1, rate: 1000, taxPercent: 18 }],
+    },
+  };
+
+  const { isDebitNote, salesSign, INVOICE_TYPES } = await import('../src/utils.js');
+  const { EINVOICE_DOC_TYPES } = await import('../src/utils/einvoice.js');
+
+  assert.ok(INVOICE_TYPES['debit-note'], 'INVOICE_TYPES must contain debit-note');
+  assert.equal(INVOICE_TYPES['debit-note'].prefix, 'DN', 'Debit Note prefix must be DN');
+  assert.equal(isDebitNote(dnBill), true, 'isDebitNote must be true for debit-note');
+  assert.equal(salesSign(dnBill), 1, 'salesSign must be +1 (Debit Note increases turnover & tax)');
+  assert.equal(EINVOICE_DOC_TYPES['debit-note'], 'DBN', 'E-Invoice document type must be DBN');
+
+  const profile = { gstin: '07AAAAA0000A1Z5', state: 'Delhi', pincode: '110001' };
+  const client = { gstin: '08BBBBB1111B1Z2', state: 'Rajasthan', pincode: '302001' };
+  const items = [{ name: 'Price revision', quantity: 1, rate: 1000, taxPercent: 18 }];
+  const totals = { total: 1180, taxable: 1000, igst: 180, cgst: 0, sgst: 0 };
+  const ewb = generateEWayBillJSON(profile, client, dnBill.data.details, items, totals, 'debit-note');
+  assert.equal(ewb.billLists[0].docType, 'DBN', 'E-Way Bill docType for debit note must be DBN');
+  console.log('✓ Test 34 Passed: Sales Debit Note conforms to GST Section 34, E-Invoice DBN, and E-Way Bill specs');
+}
+
+// Test 35: GSTR-1 Table 13 Document Summary Nature 4 for Debit Notes
+{
+  console.log('Test 35: GSTR-1 Table 13 Debit Notes Nature 4');
+  const { docIssueSummary, DOC_ISSUE_NATURE } = await import('../src/utils/gstr1Json.js');
+  assert.equal(DOC_ISSUE_NATURE['debit-note'], 4, 'Debit note nature in GSTR-1 Table 13 must be 4');
+
+  const bills = [
+    { invoiceType: 'debit-note', invoiceNumber: 'DN-001', status: 'paid' },
+    { invoiceType: 'debit-note', invoiceNumber: 'DN-002', status: 'cancelled' },
+    { invoiceType: 'credit-note', invoiceNumber: 'CN-001', status: 'paid' },
+  ];
+  const summary = docIssueSummary(bills);
+  const dnSummary = Object.values(summary).find(s => s.nature === 4);
+  assert.ok(dnSummary, 'Table 13 summary must contain Nature 4 row for Debit Notes');
+  assert.equal(dnSummary.total, 2, 'Total debit notes issued must be 2');
+  assert.equal(dnSummary.cancelled, 1, 'Cancelled debit notes must be 1');
+  console.log('✓ Test 35 Passed: GSTR-1 Table 13 accurately summarizes Debit Notes under Nature 4');
+}
+
+// Test 36: Purchase Return / Debit Note Stock Reduction & Supplier Ledger
+{
+  console.log('Test 36: Purchase Return / Debit Note Stock Reduction');
+  const existingProducts = [
+    { id: 'prod-item-1', name: 'Raw Steel', stock: 100, purchasePrice: 50 },
+  ];
+
+  // Returning 20 units of Raw Steel to vendor
+  const returnItems = [
+    { productId: 'prod-item-1', name: 'Raw Steel', quantity: 20, rate: 50 },
+  ];
+
+  const { productsToSave } = reconcilePurchaseProducts({
+    items: returnItems,
+    existingProducts,
+    isReturn: true,
+  });
+
+  const updatedProd = productsToSave.find(p => p.id === 'prod-item-1');
+  assert.ok(updatedProd, 'Product must be found in productsToSave');
+  assert.equal(updatedProd.stock, 80, 'Purchase return of 20 units from 100 stock must result in 80 stock (100 - 20 = 80)');
+  console.log('✓ Test 36 Passed: Purchase return cleanly reduces physical stock');
+}
+
+console.log('All 36 In-Depth Bug Fix verification tests passed 100%!');

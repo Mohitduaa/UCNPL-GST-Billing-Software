@@ -259,9 +259,11 @@ export const reconcilePurchaseProducts = ({
   existingProducts = [],
   isEdit = false,
   priorItems = [],
+  isReturn = false,
 }) => {
   const byId = new Map((existingProducts || []).map((p) => [p.id, p]));
   const priorQtyByKey = new Map();
+  const sign = isReturn ? -1 : 1;
 
   const getBaseQty = (it, prod) => {
     if (it?.baseQuantity !== undefined && it?.baseQuantity !== null && !isNaN(Number(it.baseQuantity)) && Number(it.baseQuantity) !== 0) {
@@ -300,7 +302,7 @@ export const reconcilePurchaseProducts = ({
       seenPriorKeys.add(key);
 
       // Accumulate new purchased quantity across all line items for this existing product (in base units)
-      stockDeltaById.set(existing.id, (stockDeltaById.get(existing.id) || 0) + baseQty);
+      stockDeltaById.set(existing.id, (stockDeltaById.get(existing.id) || 0) + sign * baseQty);
 
       const lineGross = qty * (Number(it.rate) || 0);
       let lineDisc = Number(it.discount) || 0;
@@ -341,7 +343,7 @@ export const reconcilePurchaseProducts = ({
         taxPercent: Number(it.taxPercent) || 0,
         cessPercent: Number(it.cessPercent) || 0,
         unit: it.unit || 'Nos',
-        stock: Math.round((seeded + baseQty) * 1000) / 1000,
+        stock: Math.round((seeded + sign * baseQty) * 1000) / 1000,
         description: it.description || '',
       });
     }
@@ -357,15 +359,15 @@ export const reconcilePurchaseProducts = ({
       if (seenPriorKeys.has(key)) {
         // Product is retained: subtract prior quantity ONCE so net delta = newQtyTotal - priorQtyTotal
         if (targetId) {
-          stockDeltaById.set(targetId, (stockDeltaById.get(targetId) || 0) - priorQty);
+          stockDeltaById.set(targetId, (stockDeltaById.get(targetId) || 0) - sign * priorQty);
         }
       } else {
-        // Product was removed while editing: reduce stock by priorQty
+        // Product was removed while editing: adjust stock by priorQty
         const gone = key.startsWith('name:')
           ? existingProducts.find((p) => normStr(p.name) === key.slice(5))
           : byId.get(key);
         if (!gone) continue;
-        stockDeltaById.set(gone.id, (stockDeltaById.get(gone.id) || 0) - priorQty);
+        stockDeltaById.set(gone.id, (stockDeltaById.get(gone.id) || 0) - sign * priorQty);
         if (!productsToUpsert.has(gone.id)) {
           productsToUpsert.set(gone.id, { ...gone, _placeholderId: gone.id });
         }

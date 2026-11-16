@@ -158,8 +158,8 @@ export function b2bInvType({ deemedExport, rcm, sez, lut }) {
 // is tested; ERR-056). One row per number series under the portal's nature
 // codes (1 invoices, 5 credit notes, 12 delivery challans); quotations and
 // proformas are not reported; from / to by the number's value, not as text.
-export const DOC_ISSUE_NATURE = { 'tax-invoice': 1, 'bill-of-supply': 1, composition: 1, 'credit-note': 5, 'delivery-challan': 12 };
-export const DOC_NATURE_LABEL = { 1: 'Invoices for outward supply', 5: 'Credit notes', 12: 'Delivery challans' };
+export const DOC_ISSUE_NATURE = { 'tax-invoice': 1, 'bill-of-supply': 1, composition: 1, 'debit-note': 4, 'credit-note': 5, 'delivery-challan': 12 };
+export const DOC_NATURE_LABEL = { 1: 'Invoices for outward supply', 4: 'Debit notes', 5: 'Credit notes', 12: 'Delivery challans' };
 const trailingNo = (n) => Number((String(n).match(/(\d+)\s*$/) || [])[1] || 0);
 
 export function docIssueSummary(bills) {

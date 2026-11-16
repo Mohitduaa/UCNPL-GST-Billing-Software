@@ -118,7 +118,7 @@ const InvoicePreview = React.forwardRef(({ profile: profileProp, client, details
   // whether tax is payable on reverse charge. The notice under the totals only
   // appears for "Yes", so an ordinary invoice never said "No" at all. Credit
   // notes carry the same flag, which GSTR-1 reports for them.
-  const showReverseChargeLine = isIndia && showGST && (invoiceType === 'tax-invoice' || invoiceType === 'credit-note');
+  const showReverseChargeLine = isIndia && showGST && (invoiceType === 'tax-invoice' || invoiceType === 'credit-note' || invoiceType === 'debit-note');
   const reverseChargeText = options.reverseCharge ? 'Yes' : 'No';
   // v1.10.83 - Rule 46 endorsement on an export / SEZ invoice: under LUT
   // (no IGST, with the LUT's ARN) or on payment of IGST. '' otherwise.
@@ -248,6 +248,7 @@ const InvoicePreview = React.forwardRef(({ profile: profileProp, client, details
     'sales-order': '#0284c7',
     'bill-of-supply': '#0f766e',
     'credit-note': '#be123c',
+    'debit-note': '#0d9488',
   };
   // v1.9.14 — When userColorsEnabled is on, pdfAccent MUST feed the
   // header-block background too.
@@ -348,7 +349,7 @@ const InvoicePreview = React.forwardRef(({ profile: profileProp, client, details
           {showDueDate && details?.dueDate && <span><strong style={{ color: '#64748b' }}>Due</strong> {fmtDate(details.dueDate)}</span>}
           {showReverseChargeLine && <span><strong style={{ color: '#64748b' }}>Reverse Charge</strong> {reverseChargeText}</span>}
         </div>
-        {invoiceType === 'credit-note' && details?.originalInvoiceRef && (
+        {['credit-note', 'debit-note'].includes(invoiceType) && details?.originalInvoiceRef && (
           <span style={{ fontSize: '0.75rem', color: '#64748b' }}>Against: <strong style={{ color: '#334155' }}>{details.originalInvoiceRef}</strong></span>
         )}
       </div>
@@ -380,7 +381,7 @@ const InvoicePreview = React.forwardRef(({ profile: profileProp, client, details
             {showDueDate && details?.dueDate && <p style={{ margin: 0 }}>Due: {fmtDate(details.dueDate)}</p>}
             {showReverseChargeLine && <p style={{ margin: 0 }}>Reverse Charge: {reverseChargeText}</p>}
             {/* v1.10.74 - Classic and Modern print the credit note's original invoice; Minimal dropped it. */}
-            {invoiceType === 'credit-note' && details?.originalInvoiceRef && <p style={{ margin: 0 }}>Against Invoice: {details.originalInvoiceRef}</p>}
+            {['credit-note', 'debit-note'].includes(invoiceType) && details?.originalInvoiceRef && <p style={{ margin: 0 }}>Against Invoice: {details.originalInvoiceRef}</p>}
           </div>
         </div>
       </div>
@@ -403,7 +404,7 @@ const InvoicePreview = React.forwardRef(({ profile: profileProp, client, details
           {invoiceType === 'proforma' && (
             <p style={{ fontSize: '0.7rem', color: '#475569', fontStyle: 'italic', marginBottom: '0.75rem' }}>This is not a tax invoice. For estimation purposes only.</p>
           )}
-          {invoiceType === 'credit-note' && details?.originalInvoiceRef && (
+          {['credit-note', 'debit-note'].includes(invoiceType) && details?.originalInvoiceRef && (
             <p style={{ fontSize: '0.75rem', color: '#475569', marginBottom: '0.75rem' }}>Against Invoice: <strong style={{ color: '#334155' }}>{details.originalInvoiceRef}</strong></p>
           )}
           <div className="inv-meta">
@@ -1125,7 +1126,7 @@ const InvoicePreview = React.forwardRef(({ profile: profileProp, client, details
     words: (n) => (currencySymbol === 'INR' ? `INR ${numberToWords(n)}` : amountInWords(n)),
     shortDate: formatShortDate,
     isServices: (options.invoiceMode || 'goods') === 'services',
-    docLabel: ({ quotation: 'Quotation', proforma: 'Proforma', 'sales-order': 'Sales Order', 'credit-note': 'Credit Note', 'delivery-challan': 'Challan' })[invoiceType] || 'Invoice',
+    docLabel: ({ quotation: 'Quotation', proforma: 'Proforma', 'sales-order': 'Sales Order', 'credit-note': 'Credit Note', 'debit-note': 'Debit Note', 'delivery-challan': 'Challan' })[invoiceType] || 'Invoice',
     placeOfSupply: placeOfSupplyText, clientAbroad, clientCountry, clientTaxIdLabel, paymentLink, purposeCode,
     shipTo: shipToParty,
     sig: gridSig,
@@ -1473,12 +1474,12 @@ const InvoicePreview = React.forwardRef(({ profile: profileProp, client, details
           )}
           {pdfStyle === 'modern' ? (
             <div className="inv-total-row inv-total-final inv-total-modern" style={{ background: accent, color: '#fff', borderRadius: '6px', padding: '0.6rem 0.75rem', marginTop: '0.25rem' }}>
-              <span style={{ color: '#fff' }}>{invoiceType === 'credit-note' ? 'Credit Amount' : totalDueLabel}</span>
+              <span style={{ color: '#fff' }}>{invoiceType === 'credit-note' ? 'Credit Amount' : (invoiceType === 'debit-note' ? 'Debit Amount' : totalDueLabel)}</span>
               <span style={{ color: '#fff' }}>{fmt(totals.total)}</span>
             </div>
           ) : (
             <div className="inv-total-row inv-total-final">
-              <span>{invoiceType === 'credit-note' ? 'Credit Amount' : totalDueLabel}</span>
+              <span>{invoiceType === 'credit-note' ? 'Credit Amount' : (invoiceType === 'debit-note' ? 'Debit Amount' : totalDueLabel)}</span>
               <span style={{ color: accent }}>{fmt(totals.total)}</span>
             </div>
           )}

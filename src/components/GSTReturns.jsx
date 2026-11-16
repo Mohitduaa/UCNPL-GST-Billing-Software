@@ -10,7 +10,7 @@ import HelpButton from './HelpButton';
 import { billInInr } from '../utils/fx';
 import { zeroRatedTotals, withoutZeroRated } from '../utils/lut';
 
-const GST_TYPES = ['tax-invoice', 'credit-note'];
+const GST_TYPES = ['tax-invoice', 'credit-note', 'debit-note'];
 // GSTR-1 Table 13 "nature of document" codes.
 const MONTHS = ['January','February','March','April','May','June','July','August','September','October','November','December'];
 const QUARTERS = [
@@ -734,7 +734,9 @@ export default function GSTReturns() {
 
   // ========== Classification ==========
   const creditNotes = filteredBills.filter(b => (b.invoiceType || 'tax-invoice') === 'credit-note');
-  const regularBills = filteredBills.filter(b => (b.invoiceType || 'tax-invoice') !== 'credit-note');
+  const debitNotes = filteredBills.filter(b => (b.invoiceType || 'tax-invoice') === 'debit-note');
+  const allNotes = filteredBills.filter(b => ['credit-note', 'debit-note'].includes(b.invoiceType || 'tax-invoice'));
+  const regularBills = filteredBills.filter(b => !['credit-note', 'debit-note'].includes(b.invoiceType || 'tax-invoice'));
   // v1.10.66 (#61) - exports (isExportBill, utils/gstr1Json.js) stay in
   // regularBills, so the HSN and document summaries still include them.
   const exportBills = regularBills.filter(isExportBill);
@@ -898,7 +900,7 @@ export default function GSTReturns() {
       igst: acc.igst + d.igst, cess: acc.cess + (d.cess || 0), total: acc.total + d.total,
     };
   }, { taxable: 0, cgst: 0, sgst: 0, igst: 0, cess: 0, total: 0 });
-  // v1.10.31 — GST-H2: subtract credit note totals from outward supply.
+  // v1.10.31 — GST-H2: subtract credit note totals and add debit note totals to outward supply.
   const cnTotals = (creditNotes || []).reduce((acc, b) => {
     const t = b.data?.totals || {};
     const isInter = billIsInterstate(b);
@@ -911,14 +913,27 @@ export default function GSTReturns() {
       total: acc.total + (t.total || 0),
     };
   }, { taxable: 0, cgst: 0, sgst: 0, igst: 0, cess: 0, total: 0 });
+  const dnTotals = (debitNotes || []).reduce((acc, b) => {
+    const t = b.data?.totals || {};
+    const isInter = billIsInterstate(b);
+    return {
+      taxable: acc.taxable + (getTaxableAmount(t) || 0),
+      cgst: acc.cgst + (isInter ? 0 : (t.cgst || 0)),
+      sgst: acc.sgst + (isInter ? 0 : ((t.sgst || 0) + (t.utgst || 0))),
+      igst: acc.igst + (isInter ? (t.igst || 0) : 0),
+      cess: acc.cess + (t.cess || 0),
+      total: acc.total + (t.total || 0),
+    };
+  }, { taxable: 0, cgst: 0, sgst: 0, igst: 0, cess: 0, total: 0 });
   const grandTotals = {
-    taxable: Math.max(0, b2bTotals.taxable + b2cTotals.taxable - cnTotals.taxable),
-    cgst: Math.max(0, b2bTotals.cgst + b2cTotals.cgst - cnTotals.cgst),
-    sgst: Math.max(0, b2bTotals.sgst + b2cTotals.sgst - cnTotals.sgst),
-    igst: Math.max(0, b2bTotals.igst + b2cTotals.igst - cnTotals.igst),
-    cess: Math.max(0, b2bTotals.cess + b2cTotals.cess - cnTotals.cess),
-    total: b2bTotals.total + b2cTotals.total - cnTotals.total, // signed — CN nets down
-    cnTotals, // exposed for UI reconciliation display
+    taxable: Math.max(0, b2bTotals.taxable + b2cTotals.taxable + dnTotals.taxable - cnTotals.taxable),
+    cgst: Math.max(0, b2bTotals.cgst + b2cTotals.cgst + dnTotals.cgst - cnTotals.cgst),
+    sgst: Math.max(0, b2bTotals.sgst + b2cTotals.sgst + dnTotals.sgst - cnTotals.sgst),
+    igst: Math.max(0, b2bTotals.igst + b2cTotals.igst + dnTotals.igst - cnTotals.igst),
+    cess: Math.max(0, b2bTotals.cess + b2cTotals.cess + dnTotals.cess - cnTotals.cess),
+    total: b2bTotals.total + b2cTotals.total + dnTotals.total - cnTotals.total, // signed
+    cnTotals,
+    dnTotals,
   };
 
   // ========== GSTR-3B ==========
@@ -1221,18 +1236,18 @@ export default function GSTReturns() {
   };
 
   const exportCDNR = () => {
-    const cdnrBills = creditNotes.filter(b => b.data?.client?.gstin);
-    const cdnurBills = creditNotes.filter(b => !b.data?.client?.gstin);
-    if (cdnrBills.length === 0 && cdnurBills.length === 0) { toast('No Credit Notes', 'warning'); return; }
+    const cdnrBills = allNotes.filter(b => b.data?.client?.gstin);
+    const cdnurBills = allNotes.filter(b => !b.data?.client?.gstin);
+    if (cdnrBills.length === 0 && cdnurBills.length === 0) { toast('No Credit or Debit Notes', 'warning'); return; }
     if (cdnrBills.length > 0) {
       downloadCSV('GSTR1_CDNR.csv', ['GSTIN/UIN', 'Receiver Name', 'Note Number', 'Note Date', 'Note Type', 'Place of Supply', 'Reverse Charge', 'Note Value', 'Taxable Value', 'IGST Amount', 'CGST Amount', 'SGST Amount'],
-        cdnrBills.map(bill => { const { client, totals } = bill.data; const isInter = billIsInterstate(bill); const pos = getStateCode(bill.data.details?.placeOfSupply || client?.state || ''); return [client.gstin, client.name || bill.clientName, bill.invoiceNumber, formatDateGST(bill.invoiceDate), 'C', pos, 'N', (totals?.total || 0).toFixed(2), getTaxableAmount(totals).toFixed(2), isInter ? (totals?.igst || 0).toFixed(2) : '0.00', isInter ? '0.00' : (totals?.cgst || 0).toFixed(2), isInter ? '0.00' : ((totals?.sgst || 0) + (totals?.utgst || 0)).toFixed(2)]; }));
+        cdnrBills.map(bill => { const { client, totals } = bill.data; const isInter = billIsInterstate(bill); const pos = getStateCode(bill.data.details?.placeOfSupply || client?.state || ''); const ntty = bill.invoiceType === 'debit-note' ? 'D' : 'C'; return [client.gstin, client.name || bill.clientName, bill.invoiceNumber, formatDateGST(bill.invoiceDate), ntty, pos, 'N', (totals?.total || 0).toFixed(2), getTaxableAmount(totals).toFixed(2), isInter ? (totals?.igst || 0).toFixed(2) : '0.00', isInter ? '0.00' : (totals?.cgst || 0).toFixed(2), isInter ? '0.00' : ((totals?.sgst || 0) + (totals?.utgst || 0)).toFixed(2)]; }));
     }
     if (cdnurBills.length > 0) {
       downloadCSV('GSTR1_CDNUR.csv', ['Note Number', 'Note Date', 'Note Type', 'Place of Supply', 'Note Value', 'Taxable Value', 'IGST Amount', 'Cess Amount'],
-        cdnurBills.map(bill => { const { client, totals } = bill.data; const pos = getStateCode(bill.data.details?.placeOfSupply || client?.state || ''); return [bill.invoiceNumber, formatDateGST(bill.invoiceDate), 'C', pos, (totals?.total || 0).toFixed(2), getTaxableAmount(totals).toFixed(2), (totals?.igst || 0).toFixed(2), (totals?.cess || 0).toFixed(2)]; }));
+        cdnurBills.map(bill => { const { client, totals } = bill.data; const pos = getStateCode(bill.data.details?.placeOfSupply || client?.state || ''); const ntty = bill.invoiceType === 'debit-note' ? 'D' : 'C'; return [bill.invoiceNumber, formatDateGST(bill.invoiceDate), ntty, pos, (totals?.total || 0).toFixed(2), getTaxableAmount(totals).toFixed(2), (totals?.igst || 0).toFixed(2), (totals?.cess || 0).toFixed(2)]; }));
     }
-    toast('Credit Notes exported', 'success');
+    toast('Credit/Debit Notes exported', 'success');
   };
 
   const exportExports = () => {
@@ -1531,7 +1546,7 @@ export default function GSTReturns() {
     // a large inter-state one goes in Table 9B (cdnur, as B2CL); the rest
     // reduce their B2CS row, as the portal expects (and as GSTR-3B and the HSN
     // summary already do). typ "OE" (not e-commerce) on every B2CS row.
-    const unregNotes = creditNotes.filter(b => !b.data?.client?.gstin && !isExportBill(b));
+    const unregNotes = allNotes.filter(b => !b.data?.client?.gstin && !isExportBill(b));
     const isLargeNote = (b) => billIsInterstate(b) && (b.totalAmount || 0) > b2clThreshold(b.invoiceDate);
     const b2csMap = {};
     const addB2cs = (bill, sign) => {
@@ -1552,7 +1567,7 @@ export default function GSTReturns() {
       });
     };
     b2cSmall.forEach(bill => addB2cs(bill, 1));
-    unregNotes.filter(b => !isLargeNote(b)).forEach(bill => addB2cs(bill, -1));
+    unregNotes.filter(b => !isLargeNote(b)).forEach(bill => addB2cs(bill, (bill.invoiceType === 'debit-note' ? 1 : -1)));
     const cdnurArr = unregNotes.filter(isLargeNote).map(bill => {
       const { client, totals, items, details } = bill.data;
       const rateMap = {};
@@ -1562,7 +1577,8 @@ export default function GSTReturns() {
         rateMap[rate].txval += split.taxable; rateMap[rate].iamt += split.igst; rateMap[rate].csamt += split.cess;
       });
       if (!Object.keys(rateMap).length) return null;
-      return { typ: 'B2CL', ntty: 'C', nt_num: bill.invoiceNumber, nt_dt: formatDateGST(bill.invoiceDate), val: round2(totals?.total || 0),
+      const ntty = bill.invoiceType === 'debit-note' ? 'D' : 'C';
+      return { typ: 'B2CL', ntty, nt_num: bill.invoiceNumber, nt_dt: formatDateGST(bill.invoiceDate), val: round2(totals?.total || 0),
         pos: getStateCode(details?.placeOfSupply || client?.state || ''),
         itms: Object.entries(rateMap).map(([rt, d], i) => ({ num: i + 1, itm_det: { rt: Number(rt), txval: round2(d.txval), iamt: round2(d.iamt), csamt: round2(d.csamt) } })) };
     }).filter(Boolean);
@@ -1576,7 +1592,7 @@ export default function GSTReturns() {
       inum: bill.invoiceNumber, idt: formatDateGST(bill.invoiceDate), val: bill.data?.totals?.total || 0,
       wopay: exportWopay(bill), lines: exportLines(bill),
     })));
-    creditNotes.filter(isExportBill).forEach(bill => cdnurArr.push(exportNote({
+    allNotes.filter(isExportBill).forEach(bill => cdnurArr.push(exportNote({
       nt_num: bill.invoiceNumber, nt_dt: formatDateGST(bill.invoiceDate), val: bill.data?.totals?.total || 0,
       wopay: exportWopay(bill), lines: exportLines(bill),
     })));
@@ -1615,7 +1631,7 @@ export default function GSTReturns() {
     });
 
     const cdnrMap = {};
-    creditNotes.filter(b => b.data?.client?.gstin && !isExportBill(b)).forEach(bill => {
+    allNotes.filter(b => b.data?.client?.gstin && !isExportBill(b)).forEach(bill => {
       const { client, totals, items, details } = bill.data;
       const ctin = client.gstin;
       const isInter = billIsInterstate(bill);
@@ -1638,7 +1654,8 @@ export default function GSTReturns() {
       const invType = b2bInvType({ deemedExport: !!client?.isDeemedExport, rcm: rchrg === 'Y', sez: isSEZ, lut: isLUT });
       if (!Object.keys(rateMap).length) return;
       if (!cdnrMap[ctin]) cdnrMap[ctin] = { ctin, nt: [] };
-      cdnrMap[ctin].nt.push({ ntty: 'C', nt_num: bill.invoiceNumber, nt_dt: formatDateGST(bill.invoiceDate), val: round2(totals?.total || 0), pos, rchrg, inv_typ: invType,
+      const ntty = bill.invoiceType === 'debit-note' ? 'D' : 'C';
+      cdnrMap[ctin].nt.push({ ntty, nt_num: bill.invoiceNumber, nt_dt: formatDateGST(bill.invoiceDate), val: round2(totals?.total || 0), pos, rchrg, inv_typ: invType,
         itms: Object.entries(rateMap).map(([rt, d], i) => ({ num: i + 1, itm_det: { rt: Number(rt), txval: round2(d.txval), iamt: round2(d.iamt), camt: round2(d.camt), samt: round2(d.samt), csamt: round2(d.csamt) } })) });
     });
 
@@ -1912,21 +1929,34 @@ export default function GSTReturns() {
           )}
 
           {/* Credit/Debit Notes — Table 9B */}
-          {creditNotes.length > 0 && (
+          {allNotes.length > 0 && (
             <div className="glass-panel mb-4">
               <div className="table-header">
                 <h3>Credit/Debit Notes — Table 9B<HelpButton title="Credit/Debit Notes" doc="gst-returns#credit-notes" size={16} /></h3>
-                <span className="text-muted" style={{ fontSize: '0.85rem' }}>{creditNotes.length} note{creditNotes.length !== 1 ? 's' : ''}</span>
+                <span className="text-muted" style={{ fontSize: '0.85rem' }}>{allNotes.length} note{allNotes.length !== 1 ? 's' : ''}</span>
               </div>
               <div className="table-scroll">
                 <table className="data-table">
-                  <thead><tr><th>GSTIN</th><th>Client</th><th>Note No</th><th>Date</th><th style={{ textAlign: 'right' }}>Taxable</th><th style={{ textAlign: 'right' }}>Tax</th><th style={{ textAlign: 'right' }}>Total</th></tr></thead>
+                  <thead><tr><th>Type</th><th>GSTIN</th><th>Client</th><th>Note No</th><th>Date</th><th style={{ textAlign: 'right' }}>Taxable</th><th style={{ textAlign: 'right' }}>Tax</th><th style={{ textAlign: 'right' }}>Total</th></tr></thead>
                   <tbody>
                     {/* v1.10.6 — audit L13: was key={i}; use bill.id which is stable. */}
-                    {creditNotes.map((bill, i) => {
+                    {allNotes.map((bill, i) => {
                       const { client, totals } = bill.data;
+                      const isDn = bill.invoiceType === 'debit-note';
                       return (
                         <tr key={bill.id || `cn-${i}`}>
+                          <td>
+                            <span style={{
+                              background: isDn ? '#ccfbf1' : '#ffe4e6',
+                              color: isDn ? '#0f766e' : '#be123c',
+                              fontWeight: 700,
+                              fontSize: '0.72rem',
+                              padding: '2px 6px',
+                              borderRadius: 4
+                            }}>
+                              {isDn ? 'DN' : 'CN'}
+                            </span>
+                          </td>
                           <td><span className="invoice-badge">{client?.gstin || 'Unregistered'}</span></td>
                           <td className="font-medium">{client?.name || bill.clientName}</td>
                           <td>{bill.invoiceNumber}</td>

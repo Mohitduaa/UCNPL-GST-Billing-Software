@@ -32,7 +32,7 @@ const r2 = (n) => Math.round((Number(n) || 0) * 100) / 100;
 const owedOn = (bill) => {
   if (isCancelledBill(bill)) return 0;
   const type = bill.invoiceType || 'tax-invoice';
-  if (type !== 'credit-note' && !SALES_INVOICE_TYPES.includes(type)) return 0;
+  if (type !== 'credit-note' && type !== 'debit-note' && !SALES_INVOICE_TYPES.includes(type)) return 0;
   return amountDue(bill);
 };
 

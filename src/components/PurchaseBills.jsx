@@ -1,5 +1,5 @@
 import { useState, useEffect, useMemo, useRef, lazy, Suspense } from 'react';
-import { ShoppingCart, Upload, Plus, Edit3, Trash2, Search, X, Save, Download, ScanText, Eye, ClipboardList, IndianRupee, Building2, FileText, AlertCircle, CheckCircle2, MessageCircle } from 'lucide-react';
+import { ShoppingCart, Upload, Plus, Edit3, Trash2, Search, X, Save, Download, ScanText, Eye, ClipboardList, IndianRupee, Building2, FileText, AlertCircle, CheckCircle2, MessageCircle, RotateCcw } from 'lucide-react';
 import HelpButton from './HelpButton';
 import { getAllPurchases, savePurchase, deletePurchase, getAllProducts, saveProduct, getProfile, getEnabledModules, getAllPurchaseOrders, savePurchaseOrder, getNextPoNumber } from '../store';
 import { findDuplicateProduct, formatDuplicateProductDetails, calculateUpdatedStock, reconcilePurchaseProducts } from '../utils/products';
@@ -464,9 +464,10 @@ export default function PurchaseBills() {
         const billAmount = t.finalTotal;
         const pays = bill.payments || [];
 
-        // Purchase Bill increases payable to supplier (Credit)
-        const credit = billAmount;
-        const debit = 0;
+        const isRet = bill.kind === 'return';
+        // Purchase Bill increases payable to supplier (Credit), Return decreases payable (Debit)
+        const credit = isRet ? 0 : billAmount;
+        const debit = isRet ? billAmount : 0;
         runningBalance += (credit - debit);
 
         // Line items summary (#148)
@@ -492,7 +493,7 @@ export default function PurchaseBills() {
 
         doc.setFont('helvetica', 'normal'); doc.setFontSize(8.5); doc.setTextColor(15, 23, 42);
         doc.text(bill.date ? parseLocalDate(bill.date).toLocaleDateString('en-IN') : '-', marginL + 2, y);
-        doc.text(`Bill #${bill.invoiceNumber || '-'} · Purchase`, col.dateEnd + 2, y);
+        doc.text(isRet ? `Return #${bill.invoiceNumber || '-'} · Debit Note` : `Bill #${bill.invoiceNumber || '-'} · Purchase`, col.dateEnd + 2, y);
 
         if (itemLines.length > 0) {
           doc.setFontSize(7.2); doc.setTextColor(100);
@@ -502,8 +503,16 @@ export default function PurchaseBills() {
           doc.setFontSize(8.5); doc.setTextColor(15, 23, 42);
         }
 
-        doc.setTextColor(180); doc.text('—', col.debitEnd, y, { align: 'right' }); doc.setTextColor(15, 23, 42);
-        doc.text(fmt(credit), col.creditEnd, y, { align: 'right' });
+        if (debit > 0) {
+          doc.text(fmt(debit), col.debitEnd, y, { align: 'right' });
+        } else {
+          doc.setTextColor(180); doc.text('—', col.debitEnd, y, { align: 'right' }); doc.setTextColor(15, 23, 42);
+        }
+        if (credit > 0) {
+          doc.text(fmt(credit), col.creditEnd, y, { align: 'right' });
+        } else {
+          doc.setTextColor(180); doc.text('—', col.creditEnd, y, { align: 'right' }); doc.setTextColor(15, 23, 42);
+        }
 
         const isOwing = runningBalance > 0.01;
         if (isOwing) { doc.setFont('helvetica', 'bold'); doc.setTextColor(220, 38, 38); }
@@ -770,7 +779,14 @@ export default function PurchaseBills() {
   }, { taxable: 0, tax: 0, total: 0, owed: 0 });
 
   const openAdd = () => {
-    setForm({ ...emptyForm, date: localToday(), items: [{ ...emptyItem }] });
+    setForm({ ...emptyForm, kind: 'bill', date: localToday(), items: [{ ...emptyItem }] });
+    setEditingId(null);
+    try { setShowSerialNo(localStorage.getItem('fgsb_purchase_show_serial') === 'true'); } catch { /* ignore */ }
+    setShowForm(true);
+  };
+
+  const openAddReturn = () => {
+    setForm({ ...emptyForm, kind: 'return', date: localToday(), items: [{ ...emptyItem }] });
     setEditingId(null);
     try { setShowSerialNo(localStorage.getItem('fgsb_purchase_show_serial') === 'true'); } catch { /* ignore */ }
     setShowForm(true);
@@ -799,7 +815,7 @@ export default function PurchaseBills() {
       // just default to off — they won't suddenly change totals on re-save.
       applyRoundOff: !!purchase.applyRoundOff || (typeof purchase.roundOff === 'number' && purchase.roundOff !== 0),
       note: purchase.note || '',
-      kind: 'bill',
+      kind: purchase.kind || 'bill',
       poNumber: '',
       expectedDate: '',
       fromPo: purchase.fromPo || '',
@@ -1209,6 +1225,7 @@ export default function PurchaseBills() {
           existingProducts,
           isEdit: !!editingId,
           priorItems: priorLines,
+          isReturn: purchase.kind === 'return',
         });
 
         purchase.items = linkedItems;
@@ -1599,6 +1616,9 @@ export default function PurchaseBills() {
             <Upload size={16} /> Import GSTR-2B / 2A
           </button>
           <input ref={gstrInputRef} type="file" accept=".json,application/json" onChange={handleGstrJsonImport} style={{ display: 'none' }} />
+          <button className="btn btn-secondary" onClick={openAddReturn} title="Debit Note / Return goods to supplier">
+            <RotateCcw size={16} /> Return / Debit Note
+          </button>
           <button className="btn btn-primary" onClick={openAdd}><Plus size={18} /> Add Purchase</button>
         </div>
         )}
@@ -1833,7 +1853,7 @@ export default function PurchaseBills() {
       {showForm && (
         <div className="modal-overlay" onClick={closeForm}>
           <div className="modal-content" onClick={e => e.stopPropagation()} style={{ maxWidth: '720px' }}>
-            <h3 className="section-title">{isPo ? (editingId ? 'Edit purchase order' : 'New purchase order') : (editingId ? 'Edit Purchase Bill' : 'Add Purchase Bill')} <HelpButton title="Purchases" doc={isPo ? 'purchases#new-po' : (fromPoNumber && !editingId) ? 'purchases#convert-po' : 'purchases#add-purchase'} size={16} style={{ marginLeft: 6 }} /></h3>
+            <h3 className="section-title">{isPo ? (editingId ? 'Edit purchase order' : 'New purchase order') : (form.kind === 'return' ? (editingId ? 'Edit Purchase Return / Debit Note' : 'New Purchase Return / Debit Note') : (editingId ? 'Edit Purchase Bill' : 'Add Purchase Bill'))} <HelpButton title="Purchases" doc={isPo ? 'purchases#new-po' : (fromPoNumber && !editingId) ? 'purchases#convert-po' : 'purchases#add-purchase'} size={16} style={{ marginLeft: 6 }} /></h3>
             {/* v1.10.83 (#112) - a bill made from a purchase order. */}
             {!isPo && fromPoNumber && (
               <p style={{ fontSize: '0.82rem', color: 'var(--text-muted)', margin: '0 0 0.75rem' }}>
@@ -2388,6 +2408,7 @@ export default function PurchaseBills() {
                       <td className="font-medium">
                         <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
                           <span>{p.supplierName}</span>
+                          {p.kind === 'return' && <span style={{ background: '#e0e7ff', color: '#4338ca', fontSize: '0.68rem', fontWeight: 600, padding: '1px 5px', borderRadius: 4 }} title="Debit Note / Purchase Return to supplier">Return / DN</span>}
                           {p.reverseCharge && <span style={{ background: '#fef3c7', color: '#92400e', fontSize: '0.68rem', fontWeight: 600, padding: '1px 5px', borderRadius: 4 }} title="Reverse Charge applies u/s 9(3)">RCM</span>}
                           {p.isBlockedItc && <span style={{ background: '#f1f5f9', color: '#64748b', fontSize: '0.68rem', fontWeight: 600, padding: '1px 5px', borderRadius: 4 }} title="Blocked ITC u/s 17(5)">Blocked ITC</span>}
                           {isMsmeOverdue && <span style={{ background: '#fee2e2', color: '#991b1b', fontSize: '0.68rem', fontWeight: 700, padding: '1px 5px', borderRadius: 4 }} title={`MSME supplier bill unpaid for ${daysOld} days. Disallowed u/s 43B(h) unless paid!`}>MSME &gt;45d</span>}

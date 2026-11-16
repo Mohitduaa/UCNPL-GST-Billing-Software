@@ -563,6 +563,13 @@ export const INVOICE_TYPES = {
     showGST: true,
     description: 'Issued for returns, price adjustments, or corrections',
   },
+  'debit-note': {
+    label: 'Debit Note',
+    prefix: 'DN',
+    title: 'DEBIT NOTE',
+    showGST: true,
+    description: 'Issued for post-sale price revisions, underbilled tax, or additional charges',
+  },
   'delivery-challan': {
     label: 'Delivery Challan',
     prefix: 'DC',
@@ -697,8 +704,10 @@ export const countsAsSales = (bill) => !isCancelledBill(bill)
   && SALES_INVOICE_TYPES.includes(bill?.invoiceType || 'tax-invoice');
 export const isCreditNote = (bill) => (bill?.invoiceType || '') === 'credit-note'
   && !isCancelledBill(bill);
-// +1 for a sale, -1 for a credit note, 0 for quotes, challans and anything cancelled.
-export const salesSign = (bill) => (countsAsSales(bill) ? 1 : (isCreditNote(bill) ? -1 : 0));
+export const isDebitNote = (bill) => (bill?.invoiceType || '') === 'debit-note'
+  && !isCancelledBill(bill);
+// +1 for a sale or debit note, -1 for a credit note, 0 for quotes, challans and anything cancelled.
+export const salesSign = (bill) => (countsAsSales(bill) || isDebitNote(bill) ? 1 : (isCreditNote(bill) ? -1 : 0));
 
 // One invoice line's tax for the GST returns: taxable value, CGST, SGST or
 // UTGST, IGST and cess.
@@ -766,7 +775,7 @@ export const setOffITC = (liability, credit) => {
 // save applies only the difference from what the bill last did.
 const STOCK_SIGN = {
   'tax-invoice': -1, 'bill-of-supply': -1, composition: -1, 'delivery-challan': -1,
-  'credit-note': 1, quotation: 0, proforma: 0, 'sales-order': 0,
+  'credit-note': 1, 'debit-note': -1, quotation: 0, proforma: 0, 'sales-order': 0,
 };
 // What a bill of this type and status should have done to stock.
 export const stockEffect = (items, invoiceType, status) => {
@@ -1262,7 +1271,7 @@ export const generateEWayBillJSON = (profile, client, details, items, totals, in
         details.challanPurpose === 'own-use' ? 11 :
         details.challanPurpose === 'others' ? 6 : 4
       ) : 1), // Official NIC E-Way Bill subSupplyTypes (1=Supply, 4=Job Work, 9=Approval, 10=Exhibition, 11=Own Use)
-      docType: invoiceType === 'credit-note' ? 'CNT' : (invoiceType === 'delivery-challan' ? 'CHL' : (['bill-of-supply', 'composition'].includes(invoiceType) ? 'BIL' : 'INV')),
+      docType: invoiceType === 'credit-note' ? 'CNT' : (invoiceType === 'debit-note' ? 'DBN' : (invoiceType === 'delivery-challan' ? 'CHL' : (['bill-of-supply', 'composition'].includes(invoiceType) ? 'BIL' : 'INV'))),
       docNo: details.invoiceNumber || '',
       docDate: formatDateGST(details.invoiceDate),
       fromGstin: profile.gstin || '',
@@ -2532,7 +2541,7 @@ export const seriesNumberOf = (typed, format) => {
 export const GST_DOC_NUMBER = /^[A-Za-z0-9\-/]{1,16}$/;
 // Checked: what GSTR-1 refuses. (Bills of supply have the same legal limit;
 // the default COMP/2026-27/0001 is 17 characters - to be decided separately.)
-const GST_NUMBERED_TYPES = ['tax-invoice', 'credit-note'];
+const GST_NUMBERED_TYPES = ['tax-invoice', 'credit-note', 'debit-note'];
 export const numberFormatProblem = (settings, { nextInvoice = 1, own = false, customPrefixes = {}, fyLabel = '' } = {}) => {
   const s = { ...DEFAULT_NUMBER_SETTINGS, ...(settings || {}) };
   if (s.format !== 'random' && !/^[-/]$/.test(s.separator || '/')) return `The GST portal does not accept "${s.separator}" in invoice numbers. Use / or -.`;

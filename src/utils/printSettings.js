@@ -251,6 +251,7 @@ export const DEFAULT_PRINT_SETTINGS = {
     'bill-of-supply': '',   // default 'BOS'
     'composition': '',      // default 'COMP'
     'credit-note': '',      // default 'CN'
+    'debit-note': '',       // default 'DN'
     'delivery-challan': '', // default 'DC'
   },
 
