@@ -1219,13 +1219,21 @@ export const generateEWayBillJSON = (profile, client, details, items, totals, in
     };
   });
 
+  const totalVal = Math.round(((totals.taxableAmount != null ? totals.taxableAmount : (totals.subtotal - totals.totalDiscount))) * 100) / 100;
+  const cgstVal = Math.round((totals.cgst || 0) * 100) / 100;
+  const sgstVal = Math.round(((totals.sgst || 0) + (totals.utgst || 0)) * 100) / 100;
+  const igstVal = Math.round((totals.igst || 0) * 100) / 100;
+  const cessVal = Math.round((totals.cess || 0) * 100) / 100;
+  const totVal = Math.round(totals.total * 100) / 100;
+  const otherVal = Math.round((totVal - (totalVal + cgstVal + sgstVal + igstVal + cessVal)) * 100) / 100;
+
   return {
     version: '1.0.1221',
     billLists: [{
       userGstin: profile.gstin || '',
       supplyType: 'O', // Outward — seller-issued. Always O regardless of intra/inter-state.
-      subSupplyType: 1, // 1=Supply
-      docType: invoiceType === 'delivery-challan' ? 'CHL' : 'INV',
+      subSupplyType: invoiceType === 'credit-note' ? 4 : (invoiceType === 'delivery-challan' ? 3 : 1), // 1=Supply, 3=Job work, 4=Sales Return
+      docType: invoiceType === 'credit-note' ? 'CNT' : (invoiceType === 'delivery-challan' ? 'CHL' : (['bill-of-supply', 'composition'].includes(invoiceType) ? 'BIL' : 'INV')),
       docNo: details.invoiceNumber || '',
       docDate: formatDateGST(details.invoiceDate),
       fromGstin: profile.gstin || '',
@@ -1238,20 +1246,13 @@ export const generateEWayBillJSON = (profile, client, details, items, totals, in
       toPlace: client.city || client.state || '',
       toPincode: toPincode,
       toStateCode: Number(toStateCode) || 0,
-      // v1.10.1 — When tax-inclusive, subtotal is MRP-inclusive; the
-      // pre-tax totalValue must back out the embedded tax. Prefer
-      // totals.taxableAmount which computeInvoiceTotals fills correctly
-      // for both modes; fall back to the old calc for legacy callers.
-      totalValue: Math.round(((totals.taxableAmount != null ? totals.taxableAmount : (totals.subtotal - totals.totalDiscount))) * 100) / 100,
-      cgstValue: Math.round((totals.cgst || 0) * 100) / 100,
-      // v1.10.31 — GST-H7: UTGST folded into sgstValue bucket (NIC portal
-      // has no separate UTGST field; sum must reconcile with totInvValue).
-      sgstValue: Math.round(((totals.sgst || 0) + (totals.utgst || 0)) * 100) / 100,
-      igstValue: Math.round((totals.igst || 0) * 100) / 100,
-      // v1.10.31 — GST-C5: cess populated (was hardcoded 0 → NIC portal
-      // rejected any invoice with cess for total-consistency mismatch).
-      cessValue: Math.round((totals.cess || 0) * 100) / 100,
-      totInvValue: Math.round(totals.total * 100) / 100,
+      totalValue: totalVal,
+      cgstValue: cgstVal,
+      sgstValue: sgstVal,
+      igstValue: igstVal,
+      cessValue: cessVal,
+      otherValue: otherVal,
+      totInvValue: totVal,
       transMode: 1, // 1=Road
       // v1.10.31 — GST-C5: distance must be >= 1 (portal rejects 0). Caller
       // can pass `opts.distance`. If unset we default to 1 (minimum valid).

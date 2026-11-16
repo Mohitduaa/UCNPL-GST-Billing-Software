@@ -351,7 +351,7 @@ export default function BarcodeLabelsModal({ products = [], initialCounts = null
               height: auto !important;
               min-height: 100% !important;
               margin: 0 !important;
-              padding: 5mm !important;
+              padding: ${selectedLayout === 'thermal-50x25' ? '0.5mm !important' : '5mm !important'};
               border: none !important;
               box-shadow: none !important;
               overflow: visible !important;
@@ -359,12 +359,13 @@ export default function BarcodeLabelsModal({ products = [], initialCounts = null
               z-index: 999999 !important;
             }
             .barcode-label-card {
-              border: 0.5px solid #e2e8f0 !important;
+              border: ${selectedLayout === 'thermal-50x25' ? 'none !important' : '0.5px solid #e2e8f0 !important'};
               page-break-inside: avoid !important;
               break-inside: avoid !important;
+              ${selectedLayout === 'thermal-50x25' ? 'height: 24mm !important; min-height: 24mm !important; max-height: 24mm !important; padding: 1mm 0.5mm !important;' : ''}
             }
             @page {
-              margin: 4mm;
+              margin: ${selectedLayout === 'thermal-50x25' ? '0mm' : '4mm'};
               size: ${selectedLayout === 'thermal-50x25' ? '50mm 25mm' : 'A4 portrait'};
             }
           }

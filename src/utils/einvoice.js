@@ -15,8 +15,8 @@ import {
   GST_PORTAL_RATES, parseLocalDate, localToday, isCancelledBill,
 } from '../utils.js';
 
-// Only these two document types go to the IRP from this app.
-export const EINVOICE_DOC_TYPES = { 'tax-invoice': 'INV', 'credit-note': 'CRN' };
+// Document types that go to the IRP from this app.
+export const EINVOICE_DOC_TYPES = { 'tax-invoice': 'INV', 'credit-note': 'CRN', 'debit-note': 'DBN' };
 
 // The IRP's unit (UQC) list. A unit outside it (hours, days, feet, custom
 // units) is sent as OTH, as the portal asks.

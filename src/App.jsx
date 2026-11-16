@@ -776,9 +776,42 @@ function App() {
   useEffect(() => {
     const onKey = (e) => {
       const mod = e.ctrlKey || e.metaKey;
-      if (!mod) return;
+      const alt = e.altKey;
       const tag = (e.target?.tagName || '').toLowerCase();
       const editable = tag === 'input' || tag === 'textarea' || e.target?.isContentEditable;
+
+      // Marg / Busy Global Shortcuts (Alt + Key or Function Keys)
+      if (alt && !mod) {
+        if (e.key === 'p' || e.key === 'P') {
+          e.preventDefault();
+          setCurrentView('purchases');
+          return;
+        } else if (e.key === 's' || e.key === 'S') {
+          e.preventDefault();
+          setCurrentView('dashboard');
+          return;
+        } else if (e.key === 'y' || e.key === 'Y') {
+          e.preventDefault();
+          setCurrentView('cashbook');
+          return;
+        } else if (e.key === 'i' || e.key === 'I') {
+          e.preventDefault();
+          setCurrentView('inventory');
+          return;
+        }
+      }
+
+      if (e.key === 'F8') {
+        e.preventDefault();
+        setCurrentView('dashboard');
+        return;
+      } else if (e.key === 'F9') {
+        e.preventDefault();
+        setCurrentView('purchases');
+        return;
+      }
+
+      if (!mod) return;
       if (e.key === 'k' || e.key === 'K') {
         e.preventDefault();
         setShowPalette(p => !p);
@@ -1450,6 +1483,10 @@ function App() {
                 <tr><td><kbd>Ctrl</kbd>&nbsp;+&nbsp;<kbd>N</kbd></td><td>New invoice</td></tr>
                 <tr><td><kbd>Ctrl</kbd>&nbsp;+&nbsp;<kbd>S</kbd></td><td>Save current invoice (when on the invoice form)</td></tr>
                 <tr><td><kbd>Ctrl</kbd>&nbsp;+&nbsp;<kbd>P</kbd></td><td>Download PDF (when on the invoice form)</td></tr>
+                <tr><td><kbd>Alt</kbd>&nbsp;+&nbsp;<kbd>S</kbd>&nbsp;/&nbsp;<kbd>F8</kbd></td><td>Open Sales / Invoices dashboard</td></tr>
+                <tr><td><kbd>Alt</kbd>&nbsp;+&nbsp;<kbd>P</kbd>&nbsp;/&nbsp;<kbd>F9</kbd></td><td>Open Purchase Bills</td></tr>
+                <tr><td><kbd>Alt</kbd>&nbsp;+&nbsp;<kbd>Y</kbd></td><td>Open Cash Book & Payments</td></tr>
+                <tr><td><kbd>Alt</kbd>&nbsp;+&nbsp;<kbd>I</kbd></td><td>Open Inventory & Products</td></tr>
                 <tr><td><kbd>Ctrl</kbd>&nbsp;+&nbsp;<kbd>Shift</kbd>&nbsp;+&nbsp;<kbd>L</kbd></td><td>Lock the app (when a PIN is set)</td></tr>
                 <tr><td><kbd>Ctrl</kbd>&nbsp;+&nbsp;<kbd>/</kbd></td><td>Toggle this help</td></tr>
                 <tr><td><kbd>Esc</kbd></td><td>Close any open modal</td></tr>

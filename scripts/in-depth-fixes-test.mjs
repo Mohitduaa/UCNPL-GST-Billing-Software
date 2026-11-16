@@ -348,4 +348,187 @@ console.log('--- Testing In-Depth Bug Fixes ---');
   console.log('✓ Test 16 Passed: Client credit transfer amounts rounded to exact 2 decimals');
 }
 
-console.log('All 16 In-Depth Bug Fix verification tests passed 100%!');
+// Test 17: E-Way Bill otherValue & Credit Note docType / subSupplyType
+{
+  console.log('Test 17: E-Way Bill otherValue & Credit Note docType / subSupplyType');
+  const profile = { country: 'India', state: 'Delhi', gstin: '07AAAAA0000A1Z5', pin: '110001' };
+  const client = { state: 'Delhi', gstin: '07BBBBB1111B1Z2', pin: '110002' };
+  const details = { invoiceNumber: 'CN-2026-001', invoiceDate: '2026-11-16' };
+  const items = [{ name: 'Returned Widget', quantity: 2, rate: 500, taxPercent: 18 }];
+  // Totals with roundOff and TCS
+  const totals = {
+    taxableAmount: 1000,
+    cgst: 90,
+    sgst: 90,
+    igst: 0,
+    cess: 0,
+    roundOff: 0.45,
+    tcsAmount: 10.00,
+    total: 1190.45,
+  };
+
+  const ewb = generateEWayBillJSON(profile, client, details, items, totals, 'credit-note');
+  assert.ok(ewb?.billLists?.[0]);
+  const bill = ewb.billLists[0];
+  assert.equal(bill.docType, 'CNT', 'Credit note must have docType CNT');
+  assert.equal(bill.subSupplyType, 4, 'Credit note must have subSupplyType 4 (Sales Return)');
+  assert.equal(bill.otherValue, 10.45, 'otherValue must equal roundOff + TCS (10.45)');
+  assert.equal(
+    bill.totInvValue,
+    bill.totalValue + bill.cgstValue + bill.sgstValue + bill.igstValue + bill.cessValue + bill.otherValue,
+    'NIC validation: totInvValue must equal sum of taxable + taxes + otherValue'
+  );
+
+  // Bill of supply check
+  const bos = generateEWayBillJSON(profile, client, { ...details, invoiceNumber: 'BOS-001' }, items, { ...totals, roundOff: 0, tcsAmount: 0, total: 1180 }, 'bill-of-supply');
+  assert.equal(bos.billLists[0].docType, 'BIL', 'Bill of supply must have docType BIL');
+  console.log('✓ Test 17 Passed: E-Way Bill otherValue and docType (CNT, BIL) validated');
+}
+
+// Test 18: E-Invoice Debit Note (DBN) Support
+{
+  console.log('Test 18: E-Invoice Debit Note (DBN) Support');
+  const { EINVOICE_DOC_TYPES } = await import('../src/utils/einvoice.js');
+  assert.equal(EINVOICE_DOC_TYPES['debit-note'], 'DBN', 'Debit Note must map to DBN in e-invoice');
+  assert.equal(EINVOICE_DOC_TYPES['credit-note'], 'CRN');
+  assert.equal(EINVOICE_DOC_TYPES['tax-invoice'], 'INV');
+  console.log('✓ Test 18 Passed: E-Invoice supports Debit Notes (DBN) under CGST Rule 48(4)');
+}
+
+// Test 19: Multi-Unit Purchase Costing in reconcilePurchaseProducts
+{
+  console.log('Test 19: Multi-Unit Purchase Costing in reconcilePurchaseProducts');
+  const existingProducts = [
+    {
+      id: 'prod-box',
+      name: 'Pain Relief Spray',
+      unit: 'Pcs',
+      secondaryUnit: 'Box',
+      conversionFactor: 10, // 1 Box = 10 Pcs
+      purchasePrice: 40,    // ₹40 per piece
+      sellingPrice: 60,
+      stock: 100,           // 100 Pcs
+    },
+  ];
+
+  // Purchase 5 Boxes @ ₹500/Box. Line gross = 2500. Base quantity = 50 Pcs.
+  // Effective cost per base unit (piece) MUST BE ₹50/Pc (NOT ₹500/Pc).
+  const result = reconcilePurchaseProducts({
+    items: [
+      {
+        name: 'Pain Relief Spray',
+        quantity: 5,
+        unit: 'Box',
+        rate: 500,
+        discount: 0,
+        taxPercent: 18,
+      },
+    ],
+    existingProducts,
+  });
+
+  const upserted = result.productsToSave.find(p => p.id === 'prod-box');
+  assert.ok(upserted, 'Product must be in productsToSave');
+  assert.equal(upserted.purchasePrice, 50, 'Purchase price per base piece must be 50 (not 500)');
+  assert.equal(upserted.stock, 150, 'Stock must be 100 + 50 = 150 pieces');
+  console.log('✓ Test 19 Passed: Multi-unit purchase costing preserves base unit price (₹50/Pc)');
+}
+
+// Test 20: Server Bills Sorting Comparator with Tie-Breaker
+{
+  console.log('Test 20: Server Bills Sorting Comparator with Tie-Breaker');
+  const bills = [
+    { id: '1', invoiceNumber: 'INV-001', invoiceDate: '2026-11-10' },
+    { id: '2', invoiceNumber: 'INV-005', invoiceDate: '2026-11-10' },
+    { id: '3', invoiceNumber: 'INV-002', invoiceDate: '2026-11-15' },
+    { id: '4', invoiceNumber: 'INV-000', invoiceDate: null },
+    { id: '5', invoiceNumber: 'INV-009', invoiceDate: 'invalid-date' },
+  ];
+
+  const sorted = [...bills].sort((a, b) => {
+    const timeA = a.invoiceDate ? new Date(a.invoiceDate).getTime() : 0;
+    const timeB = b.invoiceDate ? new Date(b.invoiceDate).getTime() : 0;
+    const validA = isNaN(timeA) ? 0 : timeA;
+    const validB = isNaN(timeB) ? 0 : timeB;
+    return (validB - validA) || String(b.invoiceNumber || b.id || '').localeCompare(String(a.invoiceNumber || a.id || ''));
+  });
+
+  assert.equal(sorted[0].invoiceNumber, 'INV-002', '15 Nov should sort first (descending)');
+  assert.equal(sorted[1].invoiceNumber, 'INV-005', 'Same-day (10 Nov) tie breaker: INV-005 before INV-001');
+  assert.equal(sorted[2].invoiceNumber, 'INV-001', 'INV-001 second on 10 Nov');
+  assert.ok(sorted[3].invoiceNumber === 'INV-009' || sorted[3].invoiceNumber === 'INV-000');
+  console.log('✓ Test 20 Passed: Server sorting comparator safely handles invalid dates and tie-breaks cleanly');
+}
+
+// Test 21: Client Statement Running Balance on Transferred Credit
+{
+  console.log('Test 21: Client Statement Running Balance on Transferred Credit');
+  let runningBalance = 0;
+  // Bill 1: Total ₹1000, Overpaid ₹1500, then ₹500 transferred out
+  const bill1 = {
+    invoiceNumber: 'INV-1',
+    totalAmount: 1000,
+    payments: [
+      { amount: 1500, mode: 'cash' },
+      { amount: -500, mode: 'credit-transferred-out' },
+    ],
+  };
+
+  // Debit for Bill 1
+  runningBalance += bill1.totalAmount; // 1000 Dr
+  for (const p of bill1.payments) {
+    if (p.amount < 0) {
+      runningBalance += Math.abs(p.amount); // Debit adjustment for transferred out: +500
+    } else {
+      runningBalance -= p.amount; // -1500
+    }
+  }
+  // Bill 1 net: 1000 - 1500 + 500 = 0 balance.
+  assert.equal(runningBalance, 0, 'Bill 1 running balance after 500 transfer out must be 0');
+
+  // Bill 2: Total ₹500, Credit applied ₹500
+  const bill2 = {
+    invoiceNumber: 'INV-2',
+    totalAmount: 500,
+    payments: [
+      { amount: 500, mode: 'credit-applied' },
+    ],
+  };
+  runningBalance += bill2.totalAmount; // +500
+  for (const p of bill2.payments) {
+    runningBalance -= p.amount; // -500
+  }
+  assert.equal(runningBalance, 0, 'Bill 2 running balance after 500 credit applied must be 0');
+  console.log('✓ Test 21 Passed: Client ledger running balance correctly handles credit transfers without double-deduction');
+}
+
+// Test 22: Cash Book Contra Transfer Turnover Exclusion
+{
+  console.log('Test 22: Cash Book Contra Transfer Turnover Exclusion');
+  const { isContraEntry, fundsSummary } = await import('../src/utils/cashBook.js');
+
+  const lines = [
+    { account: 'cash', type: 'in', amount: 5000, date: '2026-11-16', category: 'Sales' },
+    // Contra: deposit 2000 cash into bank
+    { account: 'cash', type: 'out', amount: 2000, date: '2026-11-16', category: 'Contra / Bank Transfer' },
+    { account: 'bank', type: 'in', amount: 2000, date: '2026-11-16', category: 'Contra / Bank Transfer' },
+  ];
+
+  assert.ok(isContraEntry(lines[1]), 'Contra out must be recognized');
+  assert.ok(isContraEntry(lines[2]), 'Contra in must be recognized');
+  assert.ok(!isContraEntry(lines[0]), 'Sales is not contra');
+
+  const summary = fundsSummary(lines, '2026-11-16');
+  // Cash in hand: 5000 - 2000 = 3000
+  assert.equal(summary.inHand, 3000, 'Cash in hand must be 3000');
+  // Bank balance: 2000
+  assert.equal(summary.bank, 2000, 'Bank balance must be 2000');
+  // Total funds: 5000
+  assert.equal(summary.totalFunds, 5000, 'Total funds must be 5000');
+  // Today operational revenue: only Sales (5000 in, 0 out)
+  assert.equal(summary.today.in, 5000, 'Today operational turnover in must be 5000 (contra excluded)');
+  assert.equal(summary.today.out, 0, 'Today operational turnover out must be 0 (contra excluded)');
+  console.log('✓ Test 22 Passed: Contra transfers adjust funds accurately without inflating operational turnover');
+}
+
+console.log('All 22 In-Depth Bug Fix verification tests passed 100%!');

@@ -22,8 +22,10 @@ import {
   ExternalLink,
   Smartphone,
   CreditCard,
-  FileText
+  FileText,
+  Calculator
 } from 'lucide-react';
+import CashTallyModal from './CashTallyModal';
 import {
   getAllCashEntries,
   saveCashEntry,
@@ -93,6 +95,7 @@ export default function CashBook({ onOpenView }) {
   const [search, setSearch] = useState('');
   const [period, setPeriod] = useState('month');
   const [custom, setCustom] = useState(() => periodRange('month'));
+  const [showTally, setShowTally] = useState(false);
   const amountRef = useRef(null);
 
   const load = async () => {
@@ -432,9 +435,33 @@ export default function CashBook({ onOpenView }) {
           </button>
         </div>
 
-        <span style={{ fontSize: '0.82rem', color: 'var(--text-muted)' }}>
-          Showing <strong>{book.rows.length}</strong> transactions for {periodLabel}
-        </span>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
+          <button
+            type="button"
+            className="btn btn-secondary"
+            onClick={() => setShowTally(true)}
+            style={{
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: 6,
+              fontSize: '0.82rem',
+              padding: '6px 12px',
+              borderRadius: 6,
+              border: '1px solid var(--border)',
+              background: '#ffffff',
+              color: '#0f172a',
+              fontWeight: 600,
+              cursor: 'pointer',
+            }}
+            title="Count physical cash in drawer and reconcile with system cash balance"
+          >
+            <Calculator size={15} style={{ color: 'var(--primary, #c96442)' }} />
+            <span>Galla Tally</span>
+          </button>
+          <span style={{ fontSize: '0.82rem', color: 'var(--text-muted)' }}>
+            Showing <strong>{book.rows.length}</strong> transactions for {periodLabel}
+          </span>
+        </div>
       </div>
 
       {/* Section 3: Quick Entry Surface - Single surface, 24px bottom margin */}
@@ -1010,6 +1037,15 @@ export default function CashBook({ onOpenView }) {
           </div>
         )}
       </div>
+
+      <CashTallyModal
+        isOpen={showTally}
+        onClose={() => setShowTally(false)}
+        systemCashInHand={summary.inHand}
+        onSaveTally={(tally) => {
+          toast(`Cash drawer tally recorded: Counted ${formatCurrency(tally.counted)} (Diff: ${formatCurrency(tally.difference)})`, 'success');
+        }}
+      />
     </div>
   );
 }

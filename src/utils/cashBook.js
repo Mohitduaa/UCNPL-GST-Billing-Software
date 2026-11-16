@@ -21,7 +21,13 @@
 import { belongsToProfile, getFinancialYearStart, toLocalIsoDate } from '../utils.js';
 import { purchaseOwed } from './purchasePayments.js';
 
-export const CASH_CATEGORIES = ['Opening balance', 'Sales', 'Advance', 'Salary', 'Tea & snacks', 'Transport', 'Owner drawing', 'Deposit to bank', 'Other'];
+export const CASH_CATEGORIES = ['Opening balance', 'Sales', 'Advance', 'Salary', 'Tea & snacks', 'Transport', 'Owner drawing', 'Deposit to bank', 'Contra / Bank Transfer', 'Other'];
+
+export const isContraEntry = (l) => {
+  const cat = String(l?.category || '').toLowerCase();
+  const mod = String(l?.mode || '').toLowerCase();
+  return cat.includes('contra') || cat.includes('deposit to bank') || mod === 'contra';
+};
 
 const MAX_AMOUNT = 1e11;
 const LIMITS = { name: 120, note: 500, category: 60 };
@@ -294,13 +300,13 @@ export function cashBookView(lines, { from = '', to = '', search = '' } = {}) {
   return { opening, rows, totals: cashTotals(rows), closing };
 }
 
-// The cards at the top: cash in hand now, and today's and this month's in / out.
+// The cards at the top: cash in hand now, and today's and this month's operational in / out.
 export function cashSummary(lines, today = toLocalIsoDate(new Date())) {
   const month = today.slice(0, 7);
   return {
     inHand: cashTotals(lines.filter((l) => l.date <= today && l.account !== 'bank')).net,
-    today: cashTotals(lines.filter((l) => l.date === today)),
-    month: cashTotals(lines.filter((l) => l.date.slice(0, 7) === month)),
+    today: cashTotals(lines.filter((l) => l.date === today && !isContraEntry(l))),
+    month: cashTotals(lines.filter((l) => l.date.slice(0, 7) === month && !isContraEntry(l))),
   };
 }
 
@@ -313,8 +319,8 @@ export function fundsSummary(lines, today = toLocalIsoDate(new Date())) {
     inHand: cashInHand,
     bank: bankBalance,
     totalFunds: r2(cashInHand + bankBalance),
-    today: cashTotals(lines.filter((l) => l.date === today)),
-    month: cashTotals(lines.filter((l) => l.date.slice(0, 7) === month)),
+    today: cashTotals(lines.filter((l) => l.date === today && !isContraEntry(l))),
+    month: cashTotals(lines.filter((l) => l.date.slice(0, 7) === month && !isContraEntry(l))),
   };
 }
 

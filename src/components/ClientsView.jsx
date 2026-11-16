@@ -280,9 +280,13 @@ export default function ClientsView({ onEdit, onDuplicate, onNew }) {
       y += 11;
 
       // Opening balance row — italic + muted, above the first real row.
+      const openingBal = Number(savedClient?.openingBalance) || 0;
       doc.setFontSize(8.5); doc.setFont('helvetica', 'italic'); doc.setTextColor(80);
       doc.text('Opening Balance', col.dateEnd + 2, y);
-      doc.text(fmt(0), col.balanceEnd, y, { align: 'right' });
+      const openDr = openingBal > 0.005;
+      const openCr = openingBal < -0.005;
+      const openSuffix = openDr ? ' Dr' : (openCr ? ' Cr' : '');
+      doc.text(fmt(Math.abs(openingBal)) + openSuffix, col.balanceEnd, y, { align: 'right' });
       // v1.10.35 — thin separator so the opening line reads as a
       // distinct baseline, not as a squished header extension.
       doc.setDrawColor(226, 232, 240); doc.setLineWidth(0.15);
@@ -291,7 +295,7 @@ export default function ClientsView({ onEdit, onDuplicate, onNew }) {
       y += 7;
 
       // Rows
-      let runningBalance = 0;
+      let runningBalance = openingBal;
       // Sales and credit notes only, as in the summary above: quotations,
       // proformas, challans and cancelled invoices are not owed, and listing
       // them as debits gave a closing balance that disagreed with the summary.
@@ -388,19 +392,26 @@ export default function ClientsView({ onEdit, onDuplicate, onNew }) {
         y += rowH;
 
         // Add follow-on rows for payments (#157: exact date & mode breakdown)
-        if (paid > 0.01 && !isCreditNote) {
+        if ((paid > 0.01 || (Array.isArray(bill.payments) && bill.payments.some(p => Math.abs(Number(p.amount) || 0) > 0.005))) && !isCreditNote) {
           if (Array.isArray(bill.payments) && bill.payments.length > 0) {
             for (const p of bill.payments) {
               const pAmt = Number(p.amount) || 0;
-              if (pAmt <= 0) continue;
+              if (Math.abs(pAmt) <= 0.005) continue;
               if (y > 265) { doc.addPage(); y = 20; drawHeader(); }
               const pDate = p.date ? parseLocalDate(p.date).toLocaleDateString('en-IN') : parseLocalDate(bill.invoiceDate).toLocaleDateString('en-IN');
               const pMode = formatPaymentMode(p.mode);
               const pNote = p.note ? ` · ${p.note}` : '';
               doc.setFont('helvetica', 'italic'); doc.setFontSize(8); doc.setTextColor(80);
-              doc.text(`   Payment recd (${pDate} · ${pMode}${pNote})`, col.dateEnd + 2, y);
-              doc.text(fmt(pAmt), col.creditEnd, y, { align: 'right' });
-              runningBalance -= pAmt;
+              if (pAmt < 0) {
+                // Credit transferred out to another bill (Debit adjustment)
+                doc.text(`   Credit transferred (${pDate}${pNote || ' · Transferred to another invoice'})`, col.dateEnd + 2, y);
+                doc.text(fmt(Math.abs(pAmt)), col.debitEnd, y, { align: 'right' });
+                runningBalance += Math.abs(pAmt);
+              } else {
+                doc.text(`   Payment recd (${pDate} · ${pMode}${pNote})`, col.dateEnd + 2, y);
+                doc.text(fmt(pAmt), col.creditEnd, y, { align: 'right' });
+                runningBalance -= pAmt;
+              }
               const isDr2 = runningBalance > 0.01;
               const isCr2 = runningBalance < -0.01;
               if (isDr2) { doc.setFont('helvetica', 'bold'); doc.setTextColor(220, 38, 38); }

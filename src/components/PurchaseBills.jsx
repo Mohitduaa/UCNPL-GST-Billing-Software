@@ -1478,8 +1478,7 @@ export default function PurchaseBills() {
         const hasRate = match.taxPercent !== undefined && match.taxPercent !== null && match.taxPercent !== '';
         if (hasRate && isOursToReplace(cur.taxPercent, last.taxPercent)) cur.taxPercent = match.taxPercent;
         if (isOursToReplace(cur.cessPercent, last.cessPercent)) cur.cessPercent = match.cessPercent;
-        // v1.10.83 (#112) - unit only on a purchase order; bills have no unit field.
-        if (prev.kind === 'po' && isOursToReplace(cur.unit, last.unit)) cur.unit = match.unit;
+        if (match.unit && isOursToReplace(cur.unit, last.unit)) cur.unit = match.unit;
         // Remember exactly what we just wrote, so the next re-selection can
         // tell our values apart from the user's.
         cur._auto = {
@@ -1500,7 +1499,7 @@ export default function PurchaseBills() {
           const epCost = Number(ep.purchasePrice) || Number(ep.rate) || 0;
           if (epCost > 0 && isOursToReplace(cur.rate, last.rate)) cur.rate = epCost;
           if (ep.taxPercent !== undefined && isOursToReplace(cur.taxPercent, last.taxPercent)) cur.taxPercent = ep.taxPercent;
-          if (prev.kind === 'po' && ep.unit && isOursToReplace(cur.unit, last.unit)) cur.unit = ep.unit;
+          if (ep.unit && isOursToReplace(cur.unit, last.unit)) cur.unit = ep.unit;
           cur._auto = {
             hsn: ep.hsn,
             rate: epCost,

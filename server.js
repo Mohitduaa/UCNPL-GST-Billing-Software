@@ -523,7 +523,13 @@ function deleteFile(filePath) {
 // ========================
 app.get('/api/bills', (req, res) => {
   const bills = readAllFromDir('bills');
-  bills.sort((a, b) => new Date(b.invoiceDate) - new Date(a.invoiceDate));
+  bills.sort((a, b) => {
+    const timeA = a.invoiceDate ? new Date(a.invoiceDate).getTime() : 0;
+    const timeB = b.invoiceDate ? new Date(b.invoiceDate).getTime() : 0;
+    const validA = isNaN(timeA) ? 0 : timeA;
+    const validB = isNaN(timeB) ? 0 : timeB;
+    return (validB - validA) || String(b.invoiceNumber || b.id || '').localeCompare(String(a.invoiceNumber || a.id || ''));
+  });
   res.json(bills);
 });
 

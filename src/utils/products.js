@@ -288,7 +288,10 @@ export const reconcilePurchaseProducts = ({
         lineDisc = (lineGross * lineDisc) / 100;
       }
       lineDisc = Math.min(lineGross, Math.max(0, lineDisc));
-      const effectiveUnitCost = qty > 0 ? (lineGross - lineDisc) / qty : (Number(it.rate) || 0);
+      const netLine = lineGross - lineDisc;
+      // When alternate unit is purchased (baseQty !== qty, e.g. 5 boxes = 50 pcs),
+      // the product stock is in base units, so purchasePrice must be stored per base unit.
+      const effectiveUnitCost = baseQty > 0 ? (netLine / baseQty) : (qty > 0 ? (netLine / qty) : (Number(it.rate) || 0));
 
       // Merge into upsert map without overwriting selling price
       const currentUpsert = productsToUpsert.get(existing.id) || existing;
