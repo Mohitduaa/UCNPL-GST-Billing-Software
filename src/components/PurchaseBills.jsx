@@ -1293,21 +1293,25 @@ export default function PurchaseBills() {
         minus.set(prod.id, (minus.get(prod.id) || 0) + baseQty);
       }
     }
+    const sign = bill?.kind === 'return' ? -1 : 1;
     await Promise.all([...minus].map(([pid, qty]) => {
       const prod = byId.get(pid);
-      return saveProduct({ ...prod, stock: roundQty((Number(prod.stock) || 0) - qty) });
+      return saveProduct({ ...prod, stock: roundQty((Number(prod.stock) || 0) - sign * qty) });
     }));
   };
 
   const handleDelete = async (id) => {
     // A bill's payments are kept only on the bill, so they go with it.
     const target = purchases.find(p => p.id === id);
+    const isRet = target?.kind === 'return';
     const paidNote = hasPurchasePayments(target)
       ? ` Its payments of ${formatCurrency(purchasePaid(target))} are deleted with it and leave the Cash book. To re-enter the bill, edit it instead.`
       : '';
     if (await confirmAction({
-      title: 'Delete this purchase bill?',
-      message: `Stock levels for the products in this bill will be reverted. Any GST ITC already claimed against this bill in past returns stays as filed.${paidNote}`,
+      title: isRet ? 'Delete this purchase return / debit note?' : 'Delete this purchase bill?',
+      message: isRet
+        ? `Stock levels for the products in this return will be restored to inventory.${paidNote}`
+        : `Stock levels for the products in this bill will be reverted. Any GST ITC already claimed against this bill in past returns stays as filed.${paidNote}`,
       confirmLabel: 'Delete',
       tone: 'danger',
     })) {

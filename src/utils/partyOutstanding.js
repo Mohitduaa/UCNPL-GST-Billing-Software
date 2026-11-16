@@ -12,7 +12,7 @@
  * period that is still unpaid is money still owed, so it goes in an "Earlier"
  * column instead of disappearing.
  */
-import { countsAsSales, amountDue } from '../utils.js';
+import { countsAsSales, isCreditNote, amountDue } from '../utils.js';
 import { purchaseBalance } from './purchasePayments.js';
 
 const MONTH_SHORT = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
@@ -39,7 +39,7 @@ function byParty(entries, months) {
   const rows = new Map();
   for (const { name: rawName, date, due } of entries) {
     const ym = String(date || '').slice(0, 7);
-    if (!(due > 0) || !ym || ym > last) continue;
+    if (!due || Math.abs(due) < 0.005 || !ym || ym > last) continue;
     const name = String(rawName || '').trim() || 'Unknown';
     const id = name.toLowerCase();
     const row = rows.get(id) || { name, earlier: 0, months: {}, total: 0 };
@@ -48,18 +48,35 @@ function byParty(entries, months) {
     row.total += due;
     rows.set(id, row);
   }
-  return [...rows.values()].sort((a, b) => a.name.localeCompare(b.name));
+  return [...rows.values()]
+    .map((r) => ({
+      ...r,
+      earlier: Math.round(r.earlier * 100) / 100,
+      total: Math.round(r.total * 100) / 100,
+      months: Object.fromEntries(Object.entries(r.months).map(([k, v]) => [k, Math.round(v * 100) / 100]))
+    }))
+    .filter((r) => Math.abs(r.total) >= 0.01 || Math.abs(r.earlier) >= 0.01 || Object.values(r.months).some(v => Math.abs(v) >= 0.01))
+    .sort((a, b) => a.name.localeCompare(b.name));
 }
 
-// What clients owe you.
+// What clients owe you: sales and debit notes add, credit notes reduce.
 export function partyOutstanding(bills, months, currency = 'INR') {
   return byParty(bills
-    .filter((b) => countsAsSales(b) && b.status !== 'paid' && billCurrency(b) === currency)
+    .filter((b) => (countsAsSales(b) || isCreditNote(b)) && b.status !== 'paid' && billCurrency(b) === currency)
     // Less TDS the client deducts (they pay Net Receivable), as everywhere else.
-    .map((b) => ({ name: b.clientName, date: b.invoiceDate, due: Math.round((amountDue(b) - (Number(b.paidAmount) || 0)) * 100) / 100 })), months);
+    // Credit notes reduce client balance (-1), sales & debit notes increase (+1).
+    .map((b) => {
+      const sign = isCreditNote(b) ? -1 : 1;
+      const due = Math.round((amountDue(b) - (Number(b.paidAmount) || 0)) * 100) / 100;
+      return { name: b.clientName, date: b.invoiceDate, due: sign * due };
+    }), months);
 }
 
 // v1.10.83 (#123) - what you owe suppliers: the balance of each purchase bill
-// (total less TDS less payments), in the month of the bill. Rupees only.
+// (total less TDS less payments), in the month of the bill. Returns reduce debt (-1).
 export const supplierOutstanding = (purchases, months) =>
-  byParty(purchases.map((p) => ({ name: p.supplierName, date: p.date, due: purchaseBalance(p) })), months);
+  byParty(purchases.map((p) => {
+    const isRet = p?.kind === 'return';
+    const bal = purchaseBalance(p);
+    return { name: p.supplierName, date: p.date, due: isRet ? -bal : bal };
+  }), months);

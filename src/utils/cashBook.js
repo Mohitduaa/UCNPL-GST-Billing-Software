@@ -154,14 +154,16 @@ export function linkedCashLines({ bills = [], receipts = [], expenses = [], purc
     });
   }
   for (const p of purchases) {
+    const isRet = p?.kind === 'return';
     if (Array.isArray(p?.payments) && p.payments.length > 0) {
       for (const x of p.payments) {
         if (!isCash(x?.mode) || !(Number(x.amount) > 0)) continue;
         lines.push({
           key: `purchase:${p.id}:${x.id || `${x.date}:${x.amount}`}`,
-          source: 'purchase', view: 'purchases', label: `Purchase bill ${p.invoiceNumber || p.id} payment`,
+          source: 'purchase', view: 'purchases',
+          label: isRet ? `Purchase return ${p.invoiceNumber || p.id} refund` : `Purchase bill ${p.invoiceNumber || p.id} payment`,
           account: 'cash', mode: 'cash',
-          type: 'out', date: x.date || p.date || '', amount: r2(x.amount),
+          type: isRet ? 'in' : 'out', date: x.date || p.date || '', amount: r2(x.amount),
           name: p.supplierName || '', note: [x.reference, x.note].filter(Boolean).join(' · '),
           category: '', at: x.recordedAt || '',
         });
@@ -171,10 +173,11 @@ export function linkedCashLines({ bills = [], receipts = [], expenses = [], purc
       if (amt > 0) {
         lines.push({
           key: `purchase:${p.id}:paid`,
-          source: 'purchase', view: 'purchases', label: `Purchase bill ${p.invoiceNumber || p.id} (Paid)`,
+          source: 'purchase', view: 'purchases',
+          label: isRet ? `Purchase return ${p.invoiceNumber || p.id} (Refunded)` : `Purchase bill ${p.invoiceNumber || p.id} (Paid)`,
           account: 'cash', mode: 'cash',
-          type: 'out', date: p.date || '', amount: amt,
-          name: p.supplierName || '', note: 'Paid',
+          type: isRet ? 'in' : 'out', date: p.date || '', amount: amt,
+          name: p.supplierName || '', note: isRet ? 'Refunded' : 'Paid',
           category: '', at: p.createdAt || '',
         });
       }
@@ -233,14 +236,16 @@ export function linkedBankLines({ bills = [], receipts = [], expenses = [], purc
     });
   }
   for (const p of purchases) {
+    const isRet = p?.kind === 'return';
     if (Array.isArray(p?.payments) && p.payments.length > 0) {
       for (const x of p.payments) {
         if (!isBankMode(x?.mode) || !(Number(x.amount) > 0)) continue;
         lines.push({
           key: `purchase:${p.id}:${x.id || `${x.date}:${x.amount}`}`,
-          source: 'purchase', view: 'purchases', label: `Purchase bill ${p.invoiceNumber || p.id} payment`,
+          source: 'purchase', view: 'purchases',
+          label: isRet ? `Purchase return ${p.invoiceNumber || p.id} refund` : `Purchase bill ${p.invoiceNumber || p.id} payment`,
           account: 'bank', mode: x.mode || 'bank',
-          type: 'out', date: x.date || p.date || '', amount: r2(x.amount),
+          type: isRet ? 'in' : 'out', date: x.date || p.date || '', amount: r2(x.amount),
           name: p.supplierName || '', note: [x.reference, x.note].filter(Boolean).join(' · '),
           category: '', at: x.recordedAt || '',
         });
@@ -250,10 +255,11 @@ export function linkedBankLines({ bills = [], receipts = [], expenses = [], purc
       if (amt > 0) {
         lines.push({
           key: `purchase:${p.id}:paid`,
-          source: 'purchase', view: 'purchases', label: `Purchase bill ${p.invoiceNumber || p.id} (Paid)`,
+          source: 'purchase', view: 'purchases',
+          label: isRet ? `Purchase return ${p.invoiceNumber || p.id} (Refunded)` : `Purchase bill ${p.invoiceNumber || p.id} (Paid)`,
           account: 'bank', mode: p.paymentMode || 'bank',
-          type: 'out', date: p.date || '', amount: amt,
-          name: p.supplierName || '', note: 'Paid',
+          type: isRet ? 'in' : 'out', date: p.date || '', amount: amt,
+          name: p.supplierName || '', note: isRet ? 'Refunded' : 'Paid',
           category: '', at: p.createdAt || '',
         });
       }
@@ -306,7 +312,7 @@ export function cashSummary(lines, today = toLocalIsoDate(new Date())) {
   return {
     inHand: cashTotals(lines.filter((l) => l.date <= today && l.account !== 'bank')).net,
     today: cashTotals(lines.filter((l) => l.date === today && !isContraEntry(l))),
-    month: cashTotals(lines.filter((l) => l.date.slice(0, 7) === month && !isContraEntry(l))),
+    month: cashTotals(lines.filter((l) => String(l.date || '').slice(0, 7) === month && !isContraEntry(l))),
   };
 }
 
@@ -320,7 +326,7 @@ export function fundsSummary(lines, today = toLocalIsoDate(new Date())) {
     bank: bankBalance,
     totalFunds: r2(cashInHand + bankBalance),
     today: cashTotals(lines.filter((l) => l.date === today && !isContraEntry(l))),
-    month: cashTotals(lines.filter((l) => l.date.slice(0, 7) === month && !isContraEntry(l))),
+    month: cashTotals(lines.filter((l) => String(l.date || '').slice(0, 7) === month && !isContraEntry(l))),
   };
 }
 

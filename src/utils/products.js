@@ -56,6 +56,7 @@ export const closingStock = (products, bills, purchases, asOf, productions = [])
   const productsById = new Map((products || []).map((p) => [p.id, p]));
   for (const pur of purchases || []) {
     if (!pur?.date || pur.date <= asOf) continue;
+    const purSign = pur.kind === 'return' ? -1 : 1;
     for (const it of pur.items || []) {
       const id = it.productId || byName.get(String(it.name || '').trim().toLowerCase());
       if (id && qty.has(id)) {
@@ -66,7 +67,7 @@ export const closingStock = (products, bills, purchases, asOf, productions = [])
         } else if (prod?.secondaryUnit && it?.unit && String(it.unit).trim().toLowerCase() === String(prod.secondaryUnit).trim().toLowerCase() && Number(prod.conversionFactor) > 0) {
           baseQ = baseQ * Number(prod.conversionFactor);
         }
-        qty.set(id, qty.get(id) - baseQ);
+        qty.set(id, qty.get(id) - purSign * baseQ);
       }
     }
   }

@@ -698,7 +698,7 @@ export const safePageBoundaries = (edges, keepWhole) => {
 // A proforma/estimate is only a quote and a delivery challan moves goods
 // without selling them, so neither is turnover. A credit note reduces it. A
 // cancelled document counts for nothing at all (#66 item 12).
-export const SALES_INVOICE_TYPES = ['tax-invoice', 'bill-of-supply', 'composition'];
+export const SALES_INVOICE_TYPES = ['tax-invoice', 'bill-of-supply', 'composition', 'debit-note'];
 export const isCancelledBill = (bill) => (bill?.status || '') === 'cancelled';
 export const countsAsSales = (bill) => !isCancelledBill(bill)
   && SALES_INVOICE_TYPES.includes(bill?.invoiceType || 'tax-invoice');

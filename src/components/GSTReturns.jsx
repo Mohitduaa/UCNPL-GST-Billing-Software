@@ -925,15 +925,21 @@ export default function GSTReturns() {
       total: acc.total + (t.total || 0),
     };
   }, { taxable: 0, cgst: 0, sgst: 0, igst: 0, cess: 0, total: 0 });
+  const exportTaxable = (exportRows || []).reduce((s, r) => s + (Number(r.taxable) || 0), 0);
+  const exportIgst = (exportRows || []).reduce((s, r) => s + (Number(r.igst) || 0), 0);
+  const exportCess = (exportRows || []).reduce((s, r) => s + (Number(r.cess) || 0), 0);
+  const exportTotal = (exportRows || []).reduce((s, r) => s + (Number(r.value) || 0), 0);
+  const exportSum = { taxable: exportTaxable, igst: exportIgst, cess: exportCess, total: exportTotal };
   const grandTotals = {
-    taxable: Math.max(0, b2bTotals.taxable + b2cTotals.taxable + dnTotals.taxable - cnTotals.taxable),
+    taxable: Math.max(0, b2bTotals.taxable + b2cTotals.taxable + exportSum.taxable + dnTotals.taxable - cnTotals.taxable),
     cgst: Math.max(0, b2bTotals.cgst + b2cTotals.cgst + dnTotals.cgst - cnTotals.cgst),
     sgst: Math.max(0, b2bTotals.sgst + b2cTotals.sgst + dnTotals.sgst - cnTotals.sgst),
-    igst: Math.max(0, b2bTotals.igst + b2cTotals.igst + dnTotals.igst - cnTotals.igst),
-    cess: Math.max(0, b2bTotals.cess + b2cTotals.cess + dnTotals.cess - cnTotals.cess),
-    total: b2bTotals.total + b2cTotals.total + dnTotals.total - cnTotals.total, // signed
+    igst: Math.max(0, b2bTotals.igst + b2cTotals.igst + exportSum.igst + dnTotals.igst - cnTotals.igst),
+    cess: Math.max(0, b2bTotals.cess + b2cTotals.cess + exportSum.cess + dnTotals.cess - cnTotals.cess),
+    total: b2bTotals.total + b2cTotals.total + exportSum.total + dnTotals.total - cnTotals.total, // signed
     cnTotals,
     dnTotals,
+    exportSum,
   };
 
   // ========== GSTR-3B ==========
@@ -2088,6 +2094,15 @@ export default function GSTReturns() {
                 <tbody>
                   <tr><td className="font-medium">B2B Sales</td><td style={{ textAlign: 'right' }}>{formatCurrency(b2bTotals.taxable)}</td><td style={{ textAlign: 'right' }}>{formatCurrency(b2bTotals.cgst)}</td><td style={{ textAlign: 'right' }}>{formatCurrency(b2bTotals.sgst)}</td><td style={{ textAlign: 'right' }}>{formatCurrency(b2bTotals.igst)}</td><td style={{ textAlign: 'right' }}>{formatCurrency(b2bTotals.total)}</td></tr>
                   <tr><td className="font-medium">B2C Sales</td><td style={{ textAlign: 'right' }}>{formatCurrency(b2cTotals.taxable)}</td><td style={{ textAlign: 'right' }}>{formatCurrency(b2cTotals.cgst)}</td><td style={{ textAlign: 'right' }}>{formatCurrency(b2cTotals.sgst)}</td><td style={{ textAlign: 'right' }}>{formatCurrency(b2cTotals.igst)}</td><td style={{ textAlign: 'right' }}>{formatCurrency(b2cTotals.total)}</td></tr>
+                  {exportSum.total > 0 && (
+                    <tr><td className="font-medium">Exports (Table 6A)</td><td style={{ textAlign: 'right' }}>{formatCurrency(exportSum.taxable)}</td><td style={{ textAlign: 'right' }}>—</td><td style={{ textAlign: 'right' }}>—</td><td style={{ textAlign: 'right' }}>{formatCurrency(exportSum.igst)}</td><td style={{ textAlign: 'right' }}>{formatCurrency(exportSum.total)}</td></tr>
+                  )}
+                  {dnTotals.total > 0 && (
+                    <tr><td className="font-medium">Debit Notes (Table 9B)</td><td style={{ textAlign: 'right' }}>+{formatCurrency(dnTotals.taxable)}</td><td style={{ textAlign: 'right' }}>+{formatCurrency(dnTotals.cgst)}</td><td style={{ textAlign: 'right' }}>+{formatCurrency(dnTotals.sgst)}</td><td style={{ textAlign: 'right' }}>+{formatCurrency(dnTotals.igst)}</td><td style={{ textAlign: 'right' }}>+{formatCurrency(dnTotals.total)}</td></tr>
+                  )}
+                  {cnTotals.total > 0 && (
+                    <tr style={{ color: '#dc2626' }}><td className="font-medium">Credit Notes (Table 9B)</td><td style={{ textAlign: 'right' }}>-{formatCurrency(cnTotals.taxable)}</td><td style={{ textAlign: 'right' }}>-{formatCurrency(cnTotals.cgst)}</td><td style={{ textAlign: 'right' }}>-{formatCurrency(cnTotals.sgst)}</td><td style={{ textAlign: 'right' }}>-{formatCurrency(cnTotals.igst)}</td><td style={{ textAlign: 'right' }}>-{formatCurrency(cnTotals.total)}</td></tr>
+                  )}
                 </tbody>
                 <tfoot><tr style={{ fontWeight: 'bold', borderTop: '2px solid var(--border)' }}>
                   <td>Grand Total</td>
