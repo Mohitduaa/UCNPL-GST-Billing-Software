@@ -402,7 +402,11 @@ function App() {
     if (editingBill) {
       // _printOnOpen is a one-shot request; a refresh must not print again.
       const { _printOnOpen, ...toKeep } = editingBill;
-      sessionStorage.setItem('gst_editingBill', JSON.stringify(toKeep));
+      try {
+        sessionStorage.setItem('gst_editingBill', JSON.stringify(toKeep));
+      } catch (err) {
+        console.warn('Could not serialize editingBill to sessionStorage:', err);
+      }
     } else {
       sessionStorage.removeItem('gst_editingBill');
     }
@@ -473,11 +477,13 @@ function App() {
   const handleNewInvoice = (type) => {
     setEditorKey((k) => k + 1);
     sessionStorage.removeItem('gst_invoiceDraft');
-    if (type && type !== 'tax-invoice') {
+    const customType = typeof type === 'string' && type.trim() && type !== 'tax-invoice' ? type.trim() : null;
+    if (customType) {
       setEditingBill({
         _isNewWithType: true,
         data: {
-          invoiceType: type,
+          invoiceType: customType,
+          client: { name: '', address: '', city: '', pin: '', state: '', gstin: '', country: '', email: '', phone: '', isSEZ: false, isDeemedExport: false },
           details: { invoiceDate: localToday() },
           items: [{ id: Date.now().toString(), name: '', hsn: '', quantity: 1, unit: 'Nos', rate: 0, discount: 0, taxPercent: 18, cessPercent: 0 }],
         },
@@ -578,7 +584,7 @@ function App() {
   const NAV_EXTRAS = {
     dashboard: { icon: Home, label: 'Dashboard' },
     salesorders: { icon: ShoppingBag, label: 'Sales Orders' },
-    new: { icon: Plus, label: 'New Invoice', onClick: handleNewInvoice },
+    new: { icon: Plus, label: 'New Invoice', onClick: () => handleNewInvoice() },
     clients: { icon: Users, label: 'Clients' },
     inventory: { icon: Package, label: 'Products' },
     expenses: { icon: Wallet, label: 'Expenses' },

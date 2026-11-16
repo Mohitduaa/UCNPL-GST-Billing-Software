@@ -423,8 +423,9 @@ function focusField(el) {
   if (typeof el.select === 'function' && el.tagName !== 'SELECT') el.select();
 }
 
-function SuggestingInput({ item, suggestions, onFieldChange, onSelectProduct, onSetProductSearch, currency }) {
+function SuggestingInput({ item, suggestions = [], onFieldChange, onSelectProduct, onSetProductSearch, currency }) {
   const [activeIdx, setActiveIdx] = useState(-1);
+  const list = Array.isArray(suggestions) ? suggestions : [];
   // v1.10.83 - the name box grows with the text (and can be dragged taller), so
   // a long item name can be read and edited in full.
   const boxRef = useRef(null);
@@ -433,14 +434,14 @@ function SuggestingInput({ item, suggestions, onFieldChange, onSelectProduct, on
     if (!el) return;
     el.style.height = 'auto';
     el.style.height = `${el.scrollHeight + 2}px`;
-  }, [item.name]);
+  }, [item?.name]);
   // Reset the highlighted suggestion when the query changes so ArrowDown
   // starts from the top rather than continuing a stale index.
-  useEffect(() => { setActiveIdx(-1); }, [item.name, suggestions.length]);
+  useEffect(() => { setActiveIdx(-1); }, [item?.name, list.length]);
   const commit = (idx) => {
-    const pick = suggestions[idx] ?? suggestions[0];
+    const pick = list[idx] ?? list[0];
     if (!pick) return;
-    onSelectProduct(item.id, pick);
+    onSelectProduct(item?.id, pick);
     // #167 - a picked product fills HSN, rate and GST: the cursor goes on to
     // the box after HSN (Qty, or Length on a size line) once the row has drawn.
     const row = boxRef.current?.closest('.line-item-row');
@@ -453,13 +454,13 @@ function SuggestingInput({ item, suggestions, onFieldChange, onSelectProduct, on
   const handleKey = (e) => {
     // A name is one line: Enter never breaks it (the row's Enter-adds-a-row still runs).
     if (e.key === 'Enter' && !e.shiftKey && activeIdx < 0) e.preventDefault();
-    if (!suggestions.length) return;
+    if (!list.length) return;
     if (e.key === 'ArrowDown') {
       e.preventDefault();
-      setActiveIdx(i => (i + 1) % suggestions.length);
+      setActiveIdx(i => (i + 1) % list.length);
     } else if (e.key === 'ArrowUp') {
       e.preventDefault();
-      setActiveIdx(i => (i <= 0 ? suggestions.length - 1 : i - 1));
+      setActiveIdx(i => (i <= 0 ? list.length - 1 : i - 1));
     } else if (e.key === 'Enter') {
       // Only intercept Enter if the user has actively navigated to a
       // suggestion. Otherwise fall through so the row's "last-row add"
@@ -475,20 +476,20 @@ function SuggestingInput({ item, suggestions, onFieldChange, onSelectProduct, on
   };
   return (
     <>
-      <textarea ref={boxRef} rows={1} className="form-input line-item-name" value={item.name}
+      <textarea ref={boxRef} rows={1} className="form-input line-item-name" value={item?.name || ''}
         placeholder="Item"
-        onChange={(e) => onFieldChange(item.id, 'name', e.target.value.replace(/\s*\n\s*/g, ' '))}
+        onChange={(e) => onFieldChange(item?.id, 'name', e.target.value.replace(/\s*\n\s*/g, ' '))}
         onBlur={() => setTimeout(() => onSetProductSearch({ itemId: null, query: '' }), 200)}
         onKeyDown={handleKey}
         autoComplete="off" />
-      {suggestions.length > 0 && (
+      {list.length > 0 && (
         <div className="product-suggestions" role="listbox">
-          {suggestions.map((p, i) => (
+          {list.map((p, i) => (
             <div key={p.id} className="product-suggestion-item"
               role="option"
               aria-selected={i === activeIdx}
               onMouseEnter={() => setActiveIdx(i)}
-              onMouseDown={() => onSelectProduct(item.id, p)}
+              onMouseDown={() => onSelectProduct(item?.id, p)}
               style={i === activeIdx ? { background: 'var(--primary-light, rgba(30,64,175,0.12))' } : undefined}>
               <span className="product-suggestion-name">{p.name}</span>
               <span className="product-suggestion-meta">
@@ -1366,8 +1367,10 @@ export default function InvoiceGenerator({ onBack, profile: profileProp, editing
   // during a typing burst.
   useEffect(() => {
     const t = setTimeout(() => {
-      const draftData = { invoiceType, client, details, items, customTerms, customNotes, internalNote, extraSections, selectedTermsId, invoiceOptions, taxInclusive };
-      try { sessionStorage.setItem('gst_invoiceDraft', JSON.stringify(draftData)); } catch { /* private mode / quota exceeded — skip */ }
+      try {
+        const draftData = { invoiceType, client, details, items, customTerms, customNotes, internalNote, extraSections, selectedTermsId, invoiceOptions, taxInclusive };
+        sessionStorage.setItem('gst_invoiceDraft', JSON.stringify(draftData));
+      } catch { /* private mode / quota exceeded / circular — skip */ }
     }, 400);
     return () => clearTimeout(t);
   }, [invoiceType, client, details, items, customTerms, customNotes, internalNote, extraSections, selectedTermsId, invoiceOptions, taxInclusive]);
@@ -1596,9 +1599,17 @@ export default function InvoiceGenerator({ onBack, profile: profileProp, editing
     }
     if (editingBill?.data) {
       const d = editingBill.data;
-      setClient(d.client);
-      setItems(d.items);
-      setInvoiceType(d.invoiceType || 'tax-invoice');
+      if (d.client && typeof d.client === 'object') {
+        setClient(d.client);
+      } else if (!client) {
+        setClient({ name: '', address: '', city: '', pin: '', state: '', gstin: '', country: '', email: '', phone: '', isSEZ: false, isDeemedExport: false });
+      }
+      if (Array.isArray(d.items) && d.items.length > 0) {
+        setItems(d.items);
+      }
+      if (typeof d.invoiceType === 'string' && d.invoiceType) {
+        setInvoiceType(d.invoiceType);
+      }
       if (d.customTerms !== undefined) setCustomTerms(d.customTerms);
       if (d.customNotes !== undefined) setCustomNotes(d.customNotes);
       if (d.internalNote !== undefined) setInternalNote(d.internalNote);
@@ -1787,18 +1798,18 @@ export default function InvoiceGenerator({ onBack, profile: profileProp, editing
   // invoice charges CGST + SGST where it owes IGST, or the other way round.
   const [gstinHint, setGstinHint] = useState(null);
   const handleClientGstinBlur = () => {
-    const decoded = decodeGstin(client.gstin);
+    const decoded = decodeGstin(client?.gstin);
     if (!decoded) { setGstinHint(null); return; }
     if (!decoded.checksumOk) {
       setGstinHint({ tone: 'warn', message: 'This GSTIN fails its own checksum — check for a typo.' });
       return;
     }
     if (!decoded.state) { setGstinHint(null); return; }
-    if (!client.state?.trim()) {
-      setClient(prev => ({ ...prev, state: decoded.state }));
+    if (!client?.state?.trim()) {
+      setClient(prev => ({ ...(prev || {}), state: decoded.state }));
       setGstinHint({ tone: 'ok', message: `Registered in ${decoded.state} — state filled in.` });
-    } else if (client.state.trim().toLowerCase() !== decoded.state.toLowerCase()) {
-      setGstinHint({ tone: 'warn', message: `This GSTIN is registered in ${decoded.state}, but the state says ${client.state}.` });
+    } else if (String(client?.state || '').trim().toLowerCase() !== decoded.state.toLowerCase()) {
+      setGstinHint({ tone: 'warn', message: `This GSTIN is registered in ${decoded.state}, but the state says ${client?.state}.` });
     } else {
       setGstinHint({ tone: 'ok', message: `Registered in ${decoded.state}.` });
     }
@@ -1869,7 +1880,7 @@ export default function InvoiceGenerator({ onBack, profile: profileProp, editing
     items, profile, client, details, showGST, taxInclusive,
     // v1.10.83 - TDS recorded with a payment belongs to that issued invoice only.
     invoiceOptions: { ...invoiceOptions, tcsCumulativeThisYear: clientYtd, tdsCumulativeThisYear: clientYtd, tdsRecorded: isIssuedInvoice ? invoiceOptions.tdsRecorded : undefined },
-  }), [isIssuedInvoice, invoiceOptions.tdsRecorded, clientYtd, invoiceOptions.tcsSection, invoiceOptions.tdsSection, items, client.state, client?.country, client?.gstin, client?.isSEZ, profile?.state, profile?.country, profile?.gstin, showGST, taxInclusive, invoiceOptions.showRoundOff, invoiceOptions.showTDS, invoiceOptions.tdsRate, invoiceOptions.tdsCumulativeThisYear, invoiceOptions.showTCS, invoiceOptions.tcsRate, invoiceOptions.tcsCumulativeThisYear, invoiceOptions.reverseCharge, invoiceOptions.invoiceDiscountValue, invoiceOptions.invoiceDiscountType, invoiceOptions.isLUT, details?.placeOfSupply]);
+  }), [isIssuedInvoice, invoiceOptions.tdsRecorded, clientYtd, invoiceOptions.tcsSection, invoiceOptions.tdsSection, items, client?.state, client?.country, client?.gstin, client?.isSEZ, profile?.state, profile?.country, profile?.gstin, showGST, taxInclusive, invoiceOptions.showRoundOff, invoiceOptions.showTDS, invoiceOptions.tdsRate, invoiceOptions.tdsCumulativeThisYear, invoiceOptions.showTCS, invoiceOptions.tcsRate, invoiceOptions.tcsCumulativeThisYear, invoiceOptions.reverseCharge, invoiceOptions.invoiceDiscountValue, invoiceOptions.invoiceDiscountType, invoiceOptions.isLUT, details?.placeOfSupply]);
 
   // Real-time live margin analysis (Issue #147 & Issue #189)
   const liveMargin = useMemo(() => {
@@ -2029,9 +2040,10 @@ export default function InvoiceGenerator({ onBack, profile: profileProp, editing
       const wMonths = Number(found.warrantyMonths) || 0;
 
       setItems(prev => {
-        const existingIdx = prev.findIndex(it => it.productId === found.id || (it.name && it.name.trim().toLowerCase() === found.name.trim().toLowerCase()));
+        const list = Array.isArray(prev) ? prev : [];
+        const existingIdx = list.findIndex(it => it.productId === found.id || (it.name && it.name.trim().toLowerCase() === found.name.trim().toLowerCase()));
         if (existingIdx !== -1) {
-          const updated = [...prev];
+          const updated = [...list];
           const it = updated[existingIdx];
           const newQty = (Number(it.quantity) || 0) + 1;
           const factor = Number(it.conversionFactor) || 1;
@@ -2047,8 +2059,8 @@ export default function InvoiceGenerator({ onBack, profile: profileProp, editing
         const convFactor = (found.secondaryUnit && Number(found.conversionFactor) > 0) ? Number(found.conversionFactor) : null;
         const secRate = (found.secondaryUnit && Number(found.conversionFactor) > 0 && found.secondaryRate !== undefined && found.secondaryRate !== null && found.secondaryRate !== '') ? Number(found.secondaryRate) : null;
 
-        if (prev.length === 1 && !prev[0].name && !prev[0].rate) {
-          const first = prev[0];
+        if (list.length === 1 && !list[0].name && !list[0].rate) {
+          const first = list[0];
           toast(`Scanned: ${found.name} (Qty: 1)`, 'success', 2000);
           return [{
             ...first,
@@ -2070,14 +2082,14 @@ export default function InvoiceGenerator({ onBack, profile: profileProp, editing
             productId: found.id,
             trackSerial: !!found.trackSerial,
             warrantyMonths: wMonths > 0 ? wMonths : 0,
-            warrantyExpiry: wMonths > 0 ? calculateWarrantyExpiry(details.invoiceDate, wMonths) : '',
+            warrantyExpiry: wMonths > 0 ? calculateWarrantyExpiry(details?.invoiceDate, wMonths) : '',
             _serialOpen: !!found.trackSerial || wMonths > 0,
           }];
         }
 
         toast(`Scanned: ${found.name} (Qty: 1)`, 'success', 2000);
         const newId = Date.now().toString();
-        return [...prev, {
+        return [...list, {
           id: newId,
           name: found.name,
           hsn: found.hsn || '',
@@ -5107,12 +5119,12 @@ export default function InvoiceGenerator({ onBack, profile: profileProp, editing
                         </button>
                       </div>
                     ))}
-                    {client.name.trim() && (
+                    {client?.name?.trim() && (
                       <button type="button" className="client-suggestion-save" onClick={openAddClientModal}>
                         <UserPlus size={14} /> Save "{client.name.trim()}" as new client
                       </button>
                     )}
-                    {filteredClients.length === 0 && !client.name.trim() && (
+                    {filteredClients.length === 0 && !client?.name?.trim() && (
                       <div className="client-picker-empty">Type to search clients</div>
                     )}
                   </div>
@@ -5125,15 +5137,15 @@ export default function InvoiceGenerator({ onBack, profile: profileProp, editing
               </div>
               <div className="form-group">
                 <label className="form-label" htmlFor="client-country">Country</label>
-                <select id="client-country" className="form-input" value={client.country || profile?.country || 'India'}
+                <select id="client-country" className="form-input" value={client?.country || profile?.country || 'India'}
                   onChange={(e) => {
-                    setClient({ ...client, country: e.target.value, state: '' });
+                    setClient(prev => ({ ...(prev || {}), country: e.target.value, state: '' }));
                     // v1.10.83 - a client abroad: their currency, on a new invoice.
                     if (!editingSaved) setCurrency(currencyForClient({ country: e.target.value }, profile, { lastForeign: invoiceOptions.lastForeignCurrency }));
                   }}>
                   {(() => {
                     const visible = getCountriesForRegion(getRegionMode());
-                    const cur = client.country || profile?.country;
+                    const cur = client?.country || profile?.country;
                     const out = [];
                     if (cur && !visible.some(c => c.name === cur)) {
                       out.push(<option key={cur} value={cur}>{cur}</option>);
@@ -5144,28 +5156,28 @@ export default function InvoiceGenerator({ onBack, profile: profileProp, editing
               </div>
               <div className="form-group">
                 <label className="form-label">City</label>
-                <input type="text" className="form-input" value={client.city}
-                  onChange={(e) => setClient({ ...client, city: e.target.value })} placeholder="e.g. Mumbai" />
+                <input type="text" className="form-input" value={client?.city || ''}
+                  onChange={(e) => setClient(prev => ({ ...(prev || {}), city: e.target.value }))} placeholder="e.g. Mumbai" />
               </div>
               <div className="form-group">
-                {(() => { const cc = getCountryConfig(client.country || profile?.country); return <label className="form-label">{cc.postalLabel}</label>; })()}
-                <input type="text" className="form-input" value={client.pin}
-                  onChange={(e) => setClient({ ...client, pin: e.target.value })} placeholder="Postal / PIN code" />
+                {(() => { const cc = getCountryConfig(client?.country || profile?.country); return <label className="form-label">{cc.postalLabel}</label>; })()}
+                <input type="text" className="form-input" value={client?.pin || ''}
+                  onChange={(e) => setClient(prev => ({ ...(prev || {}), pin: e.target.value }))} placeholder="Postal / PIN code" />
               </div>
               {invoiceOptions.showState && (() => {
-                const cc = getCountryConfig(client.country || profile?.country);
-                const stateOpts = getStatesForCountry(client.country || profile?.country);
+                const cc = getCountryConfig(client?.country || profile?.country);
+                const stateOpts = getStatesForCountry(client?.country || profile?.country);
                 return (
                   <div className="form-group">
                     <label className="form-label">{cc.stateLabel}</label>
                     {stateOpts.length > 0 ? (
-                      <select className="form-input" value={client.state} onChange={(e) => setClient({ ...client, state: e.target.value })}>
+                      <select className="form-input" value={client?.state || ''} onChange={(e) => setClient(prev => ({ ...(prev || {}), state: e.target.value }))}>
                         <option value="">Select {cc.stateLabel}</option>
                         {stateOpts.map(s => <option key={s} value={s}>{s}</option>)}
                       </select>
                     ) : (
-                      <input type="text" className="form-input" value={client.state}
-                        onChange={(e) => setClient({ ...client, state: e.target.value })} placeholder={cc.stateLabel} />
+                      <input type="text" className="form-input" value={client?.state || ''}
+                        onChange={(e) => setClient(prev => ({ ...(prev || {}), state: e.target.value }))} placeholder={cc.stateLabel} />
                     )}
                   </div>
                 );
