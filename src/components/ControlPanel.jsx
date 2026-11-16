@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react';
 import { Download, RefreshCw, Package, FolderOpen, HardDrive, StopCircle, Upload, AlertCircle, CheckCircle, Trash2, RotateCcw, X } from 'lucide-react';
 import PageHeader from './PageHeader';
 import { toast } from './Toast';
+import { confirmAction } from './ConfirmModal';
 import HelpButton from './HelpButton';
 import { runUpdateNow } from '../store';
 
@@ -108,9 +109,18 @@ export default function ControlPanel() {
 
   const removeApp = async () => {
     const { data, pdfs, backups } = removeOpts;
-    if (data && !window.confirm(backups
-      ? 'Delete all your invoices, clients, products, settings and every backup? Nothing will be left, and this cannot be undone.'
-      : 'Delete your invoices, clients, products and settings from this computer? A last copy is saved in the backups folder first.')) return;
+    if (data) {
+      const ok = await confirmAction({
+        title: 'Delete Data & Remove App?',
+        message: backups
+          ? 'Delete all your invoices, clients, products, settings and every backup? Nothing will be left, and this cannot be undone.'
+          : 'Delete your invoices, clients, products and settings from this computer? A last copy is saved in the backups folder first.',
+        confirmLabel: 'Delete & Remove',
+        cancelLabel: 'Cancel',
+        tone: 'danger',
+      });
+      if (!ok) return;
+    }
     setBusy('remove');
     try {
       const r = await fetch('/api/control-panel/uninstall', {

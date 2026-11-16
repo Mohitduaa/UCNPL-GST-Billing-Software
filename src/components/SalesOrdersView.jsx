@@ -16,6 +16,7 @@ import {
 } from '../utils';
 import { openWhatsAppShare, invoiceShareMessage } from '../utils/share';
 import { toast } from './Toast';
+import { confirmAction } from './ConfirmModal';
 import HelpButton from './HelpButton';
 
 const STATUS_OPTIONS = SALES_ORDER_STATUSES;
@@ -90,7 +91,14 @@ export default function SalesOrdersView({
 
   // Trash an order
   const handleDeleteOrder = async (order) => {
-    if (!window.confirm(`Are you sure you want to delete Sales Order #${order.invoiceNumber}?`)) return;
+    const ok = await confirmAction({
+      title: 'Delete Sales Order?',
+      message: `Are you sure you want to delete Sales Order #${order.invoiceNumber}?`,
+      confirmLabel: 'Delete Order',
+      cancelLabel: 'Cancel',
+      tone: 'danger',
+    });
+    if (!ok) return;
     try {
       await trashBill(order);
       setOrders(prev => prev.filter(o => o.id !== order.id));

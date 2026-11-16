@@ -37,6 +37,7 @@ import {
 import { useAuth } from '../utils/authContext';
 import { DEFAULT_ROLES, ALL_PERMISSIONS } from '../utils/rbac';
 import { toast } from './Toast';
+import { confirmAction } from './ConfirmModal';
 
 export default function UsersRolesSettings() {
   const { refreshStatus } = useAuth();
@@ -214,7 +215,14 @@ export default function UsersRolesSettings() {
 
   // Delete User
   const handleDeleteUser = async (user) => {
-    if (!window.confirm(`Are you sure you want to delete user "${user.name || user.username}"?`)) return;
+    const ok = await confirmAction({
+      title: 'Delete User?',
+      message: `Are you sure you want to delete user "${user.name || user.username}"?`,
+      confirmLabel: 'Delete User',
+      cancelLabel: 'Cancel',
+      tone: 'danger',
+    });
+    if (!ok) return;
     try {
       await deleteUser(user.id);
       toast('User deleted', 'success');
@@ -316,7 +324,14 @@ export default function UsersRolesSettings() {
   };
 
   const handleRevokeDevice = async (deviceId, name) => {
-    if (!window.confirm(`Revoke access for "${name}"? This device will be immediately logged out.`)) return;
+    const ok = await confirmAction({
+      title: 'Revoke Device Access?',
+      message: `Revoke access for "${name}"? This device will be immediately logged out.`,
+      confirmLabel: 'Revoke Access',
+      cancelLabel: 'Cancel',
+      tone: 'danger',
+    });
+    if (!ok) return;
     try {
       await revokeDevice(deviceId);
       toast(`Access revoked for ${name}`, 'success');
