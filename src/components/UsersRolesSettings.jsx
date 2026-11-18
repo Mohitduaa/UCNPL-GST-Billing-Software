@@ -20,6 +20,8 @@ import {
   CheckCircle2,
   X,
   ExternalLink,
+  UserPlus,
+  UserCog,
 } from 'lucide-react';
 import QRCode from 'qrcode';
 import {
@@ -618,45 +620,46 @@ export default function UsersRolesSettings() {
           {/* Add / Edit User Modal */}
           {editingUser && (
             <div
-              style={{
-                position: 'fixed',
-                inset: 0,
-                zIndex: 100000,
-                background: 'rgba(0,0,0,0.65)',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                padding: '1rem',
-              }}
+              className="confirm-modal-overlay"
+              style={{ zIndex: 100000 }}
+              onClick={(e) => { if (e.target === e.currentTarget) setEditingUser(null); }}
+              role="dialog"
+              aria-modal="true"
             >
               <div
-                className="glass-panel"
-                style={{
-                  width: '100%',
-                  maxWidth: 440,
-                  background: 'var(--bg-card, #1e293b)',
-                  borderRadius: '14px',
-                  padding: '1.5rem',
-                  border: '1px solid var(--border)',
-                }}
+                className="confirm-modal-card"
+                style={{ maxWidth: 460 }}
+                onClick={(e) => e.stopPropagation()}
               >
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1rem' }}>
-                  <h3 style={{ margin: 0, fontSize: '1.15rem', fontWeight: 700 }}>
-                    {isNewUser ? 'Add New User' : `Edit User: ${userForm.name}`}
-                  </h3>
-                  <button
-                    type="button"
-                    onClick={() => setEditingUser(null)}
-                    style={{ background: 'none', border: 'none', color: 'var(--text-muted)', cursor: 'pointer' }}
-                  >
-                    <X size={18} />
-                  </button>
+                {/* Close Button (X) */}
+                <button
+                  type="button"
+                  className="confirm-modal-close-btn"
+                  onClick={() => setEditingUser(null)}
+                  aria-label="Close dialog"
+                >
+                  <X size={18} />
+                </button>
+
+                {/* Themed Header with Terracotta Squircle Badge */}
+                <div className="confirm-modal-header tone-default">
+                  <div className="confirm-modal-badge-icon tone-default">
+                    {isNewUser ? <UserPlus size={22} strokeWidth={2.2} /> : <UserCog size={22} strokeWidth={2.2} />}
+                  </div>
+                  <div style={{ flex: 1, minWidth: 0, paddingRight: '1.5rem' }}>
+                    <span className="confirm-modal-meta-chip tone-default">
+                      {isNewUser ? 'Staff Account' : 'Edit Credentials'}
+                    </span>
+                    <h3 className="confirm-modal-title">
+                      {isNewUser ? 'Add New User' : `Edit User: ${userForm.name}`}
+                    </h3>
+                  </div>
                 </div>
 
                 <form onSubmit={handleSaveUser}>
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: '0.9rem' }}>
+                  <div className="confirm-modal-body" style={{ display: 'flex', flexDirection: 'column', gap: '0.9rem', paddingTop: '0.25rem' }}>
                     <div>
-                      <label style={{ display: 'block', fontSize: '0.8rem', fontWeight: 600, marginBottom: '0.3rem' }}>
+                      <label style={{ display: 'block', fontSize: '0.82rem', fontWeight: 600, color: 'var(--ink)', marginBottom: '0.35rem' }}>
                         Full Name *
                       </label>
                       <input
@@ -666,12 +669,12 @@ export default function UsersRolesSettings() {
                         placeholder="e.g. Rohan Sharma"
                         value={userForm.name}
                         onChange={(e) => setUserForm({ ...userForm, name: e.target.value })}
-                        style={{ width: '100%' }}
+                        style={{ width: '100%', boxSizing: 'border-box' }}
                       />
                     </div>
 
                     <div>
-                      <label style={{ display: 'block', fontSize: '0.8rem', fontWeight: 600, marginBottom: '0.3rem' }}>
+                      <label style={{ display: 'block', fontSize: '0.82rem', fontWeight: 600, color: 'var(--ink)', marginBottom: '0.35rem' }}>
                         Username *
                       </label>
                       <input
@@ -682,19 +685,19 @@ export default function UsersRolesSettings() {
                         placeholder="e.g. rohan"
                         value={userForm.username}
                         onChange={(e) => setUserForm({ ...userForm, username: e.target.value })}
-                        style={{ width: '100%', opacity: !isNewUser ? 0.6 : 1 }}
+                        style={{ width: '100%', boxSizing: 'border-box', opacity: !isNewUser ? 0.6 : 1 }}
                       />
                     </div>
 
                     <div>
-                      <label style={{ display: 'block', fontSize: '0.8rem', fontWeight: 600, marginBottom: '0.3rem' }}>
+                      <label style={{ display: 'block', fontSize: '0.82rem', fontWeight: 600, color: 'var(--ink)', marginBottom: '0.35rem' }}>
                         Role
                       </label>
                       <select
                         className="form-input"
                         value={userForm.role}
                         onChange={(e) => setUserForm({ ...userForm, role: e.target.value })}
-                        style={{ width: '100%' }}
+                        style={{ width: '100%', boxSizing: 'border-box' }}
                       >
                         {roles.map(r => (
                           <option key={r.id} value={r.id}>{r.name}</option>
@@ -704,79 +707,67 @@ export default function UsersRolesSettings() {
 
                     <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.75rem' }}>
                       <div>
-                        <label style={{ display: 'block', fontSize: '0.8rem', fontWeight: 600, marginBottom: '0.3rem' }}>
+                        <label style={{ display: 'block', fontSize: '0.82rem', fontWeight: 600, color: 'var(--ink)', marginBottom: '0.35rem' }}>
                           {isNewUser ? '4-Digit PIN *' : 'Reset PIN (optional)'}
                         </label>
                         <input
                           type="password"
                           inputMode="numeric"
                           maxLength={8}
+                          className="form-input"
                           placeholder="••••"
                           value={userForm.pin}
                           onChange={(e) => setUserForm({ ...userForm, pin: e.target.value.replace(/\D/g, '') })}
-                          style={{ width: '100%' }}
+                          style={{ width: '100%', boxSizing: 'border-box', letterSpacing: '0.15em' }}
                         />
                       </div>
                       <div>
-                        <label style={{ display: 'block', fontSize: '0.8rem', fontWeight: 600, marginBottom: '0.3rem' }}>
+                        <label style={{ display: 'block', fontSize: '0.82rem', fontWeight: 600, color: 'var(--ink)', marginBottom: '0.35rem' }}>
                           Confirm PIN
                         </label>
                         <input
                           type="password"
                           inputMode="numeric"
                           maxLength={8}
+                          className="form-input"
                           placeholder="••••"
                           value={userForm.confirmPin}
                           onChange={(e) => setUserForm({ ...userForm, confirmPin: e.target.value.replace(/\D/g, '') })}
-                          style={{ width: '100%' }}
+                          style={{ width: '100%', boxSizing: 'border-box', letterSpacing: '0.15em' }}
                         />
                       </div>
                     </div>
 
                     {!isNewUser && (
-                      <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', marginTop: '0.2rem' }}>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: '0.55rem', marginTop: '0.2rem' }}>
                         <input
                           type="checkbox"
                           id="userActive"
                           checked={userForm.isActive}
                           onChange={(e) => setUserForm({ ...userForm, isActive: e.target.checked })}
+                          style={{ cursor: 'pointer', accentColor: 'var(--primary)' }}
                         />
-                        <label htmlFor="userActive" style={{ fontSize: '0.85rem', cursor: 'pointer' }}>
+                        <label htmlFor="userActive" style={{ fontSize: '0.85rem', color: 'var(--ink)', cursor: 'pointer', fontWeight: 500 }}>
                           Account Active (can log in)
                         </label>
                       </div>
                     )}
+                  </div>
 
-                    <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '0.5rem', marginTop: '1rem' }}>
-                      <button
-                        type="button"
-                        onClick={() => setEditingUser(null)}
-                        style={{
-                          padding: '0.5rem 0.9rem',
-                          borderRadius: '8px',
-                          background: 'transparent',
-                          border: '1px solid var(--border)',
-                          color: 'var(--text-muted)',
-                          cursor: 'pointer',
-                        }}
-                      >
-                        Cancel
-                      </button>
-                      <button
-                        type="submit"
-                        style={{
-                          padding: '0.5rem 1.1rem',
-                          borderRadius: '8px',
-                          background: 'var(--primary, #c96442)',
-                          border: 'none',
-                          color: '#fff',
-                          fontWeight: 600,
-                          cursor: 'pointer',
-                        }}
-                      >
-                        {isNewUser ? 'Create User' : 'Save Changes'}
-                      </button>
-                    </div>
+                  <div className="confirm-modal-footer">
+                    <button
+                      type="button"
+                      className="confirm-modal-btn-cancel"
+                      onClick={() => setEditingUser(null)}
+                    >
+                      Cancel
+                    </button>
+                    <button
+                      type="submit"
+                      className="confirm-modal-btn-action tone-default"
+                    >
+                      {isNewUser ? 'Create User' : 'Save Changes'}
+                    </button>
                   </div>
                 </form>
               </div>

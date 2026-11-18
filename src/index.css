@@ -38,6 +38,7 @@
   --bg-tertiary: var(--surface-hover);
   --card-bg: var(--surface);
   --card: var(--surface);
+  --bg-card: var(--surface);
 
   /* 3. Typography & Text (Ink Scale) */
   --ink: #141413;
@@ -115,6 +116,7 @@
   --bg-tertiary: var(--surface-hover);
   --card-bg: var(--surface);
   --card: var(--surface);
+  --bg-card: var(--surface);
 
   /* 3. Typography & Text (Ink Scale) */
   --ink: #f1f1ef;

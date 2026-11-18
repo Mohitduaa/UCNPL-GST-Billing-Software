@@ -155,7 +155,7 @@ export default function LoginModal() {
         position: 'fixed',
         inset: 0,
         zIndex: 99999,
-        background: 'rgba(15, 23, 42, 0.85)',
+        background: 'rgba(20, 20, 19, 0.48)',
         backdropFilter: 'blur(8px)',
         display: 'flex',
         alignItems: 'center',
@@ -169,12 +169,12 @@ export default function LoginModal() {
         style={{
           width: '100%',
           maxWidth: 420,
-          background: 'var(--bg-card, #1e293b)',
-          border: '1px solid var(--border, #334155)',
-          borderRadius: '16px',
-          boxShadow: '0 25px 50px -12px rgba(0, 0, 0, 0.5)',
+          background: 'var(--surface)',
+          border: '1px solid var(--border)',
+          borderRadius: '18px',
+          boxShadow: '0 24px 55px -12px rgba(20, 20, 19, 0.22), 0 0 0 1px rgba(20, 20, 19, 0.05)',
           padding: '2rem 1.75rem',
-          color: 'var(--text, #f8fafc)',
+          color: 'var(--text)',
           textAlign: 'center',
         }}
       >
@@ -202,7 +202,7 @@ export default function LoginModal() {
             <h2 style={{ fontSize: '1.4rem', fontWeight: 700, marginBottom: '0.4rem' }}>
               Pair with Main Billing PC
             </h2>
-            <p style={{ color: 'var(--text-muted, #94a3b8)', fontSize: '0.88rem', marginBottom: '1.5rem', lineHeight: 1.45 }}>
+            <p style={{ color: 'var(--text-muted)', fontSize: '0.88rem', marginBottom: '1.5rem', lineHeight: 1.45 }}>
               On your Main Computer, open <strong>Settings → Users & Roles → LAN Sharing</strong> to view your 6-digit Pairing Code.
             </p>
 
@@ -229,7 +229,7 @@ export default function LoginModal() {
 
             <form onSubmit={handlePairSubmit}>
               <div style={{ marginBottom: '1.25rem', textAlign: 'left' }}>
-                <label style={{ display: 'block', fontSize: '0.8rem', fontWeight: 600, color: '#94a3b8', marginBottom: '0.35rem' }}>
+                <label style={{ display: 'block', fontSize: '0.8rem', fontWeight: 600, color: 'var(--text)', marginBottom: '0.35rem' }}>
                   6-Digit Pairing Code
                 </label>
                 <input
@@ -251,16 +251,16 @@ export default function LoginModal() {
                     textAlign: 'center',
                     padding: '0.6rem',
                     borderRadius: '10px',
-                    border: '1px solid var(--border, #475569)',
-                    background: 'rgba(0, 0, 0, 0.25)',
-                    color: '#fff',
+                    border: '1.5px solid var(--border)',
+                    background: 'var(--surface-2)',
+                    color: 'var(--text)',
                     outline: 'none',
                   }}
                 />
               </div>
 
               <div style={{ marginBottom: '1.5rem', textAlign: 'left' }}>
-                <label style={{ display: 'block', fontSize: '0.8rem', fontWeight: 600, color: '#94a3b8', marginBottom: '0.35rem' }}>
+                <label style={{ display: 'block', fontSize: '0.8rem', fontWeight: 600, color: 'var(--text)', marginBottom: '0.35rem' }}>
                   Device Name / Station
                 </label>
                 <input
@@ -273,9 +273,9 @@ export default function LoginModal() {
                     fontSize: '0.92rem',
                     padding: '0.65rem 0.85rem',
                     borderRadius: '8px',
-                    border: '1px solid var(--border, #475569)',
-                    background: 'rgba(0, 0, 0, 0.25)',
-                    color: '#fff',
+                    border: '1.5px solid var(--border)',
+                    background: 'var(--surface-2)',
+                    color: 'var(--text)',
                     outline: 'none',
                   }}
                 />
@@ -290,7 +290,8 @@ export default function LoginModal() {
                   fontSize: '0.98rem',
                   fontWeight: 600,
                   borderRadius: '10px',
-                  background: 'var(--primary, #c96442)',
+                  background: 'linear-gradient(135deg, var(--primary) 0%, var(--primary-darker) 100%)',
+                  boxShadow: '0 4px 12px rgba(var(--primary-rgb), 0.32)',
                   color: '#fff',
                   border: 'none',
                   cursor: busy || pairCode.length !== 6 ? 'not-allowed' : 'pointer',
@@ -352,15 +353,15 @@ export default function LoginModal() {
                         justifyContent: 'space-between',
                         padding: '0.8rem 1rem',
                         borderRadius: '10px',
-                        background: 'rgba(255, 255, 255, 0.04)',
-                        border: '1px solid var(--border, #334155)',
-                        color: '#f8fafc',
+                        background: 'var(--surface-2)',
+                        border: '1px solid var(--border)',
+                        color: 'var(--text)',
                         cursor: 'pointer',
                         textAlign: 'left',
                         transition: 'all 0.15s ease',
                       }}
-                      onMouseEnter={(e) => e.currentTarget.style.background = 'rgba(255, 255, 255, 0.08)'}
-                      onMouseLeave={(e) => e.currentTarget.style.background = 'rgba(255, 255, 255, 0.04)'}
+                      onMouseEnter={(e) => e.currentTarget.style.background = 'var(--surface-hover)'}
+                      onMouseLeave={(e) => e.currentTarget.style.background = 'var(--surface-2)'}
                     >
                       <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
                         <div
@@ -368,8 +369,8 @@ export default function LoginModal() {
                             width: 36,
                             height: 36,
                             borderRadius: '50%',
-                            background: u.role === 'admin' ? 'rgba(59, 130, 246, 0.2)' : 'rgba(16, 185, 129, 0.2)',
-                            color: u.role === 'admin' ? '#60a5fa' : '#34d399',
+                            background: u.role === 'admin' ? 'rgba(var(--primary-rgb), 0.18)' : 'rgba(16, 185, 129, 0.2)',
+                            color: u.role === 'admin' ? 'var(--primary)' : '#34d399',
                             display: 'flex',
                             alignItems: 'center',
                             justifyContent: 'center',
@@ -381,12 +382,12 @@ export default function LoginModal() {
                         </div>
                         <div>
                           <div style={{ fontWeight: 600, fontSize: '0.95rem' }}>{u.name || u.username}</div>
-                          <div style={{ fontSize: '0.75rem', color: '#94a3b8', textTransform: 'capitalize' }}>
+                          <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)', textTransform: 'capitalize' }}>
                             {u.role}
                           </div>
                         </div>
                       </div>
-                      <span style={{ fontSize: '0.8rem', color: '#38bdf8' }}>Select →</span>
+                      <span style={{ fontSize: '0.8rem', color: 'var(--primary)', fontWeight: 600 }}>Select →</span>
                     </button>
                   ))}
                 </div>
@@ -405,7 +406,7 @@ export default function LoginModal() {
                     style={{
                       background: 'none',
                       border: 'none',
-                      color: '#94a3b8',
+                      color: 'var(--text-muted)',
                       cursor: 'pointer',
                       fontSize: '0.82rem',
                       display: 'flex',
@@ -510,14 +511,14 @@ export default function LoginModal() {
                         fontSize: '1.25rem',
                         fontWeight: 600,
                         borderRadius: '10px',
-                        background: 'rgba(255, 255, 255, 0.06)',
-                        border: '1px solid var(--border, #334155)',
-                        color: '#f8fafc',
+                        background: 'var(--surface-2)',
+                        border: '1px solid var(--border)',
+                        color: 'var(--text)',
                         cursor: 'pointer',
                         transition: 'background 0.1s',
                       }}
-                      onMouseDown={(e) => e.currentTarget.style.background = 'rgba(255, 255, 255, 0.15)'}
-                      onMouseUp={(e) => e.currentTarget.style.background = 'rgba(255, 255, 255, 0.06)'}
+                      onMouseDown={(e) => e.currentTarget.style.background = 'var(--surface-hover)'}
+                      onMouseUp={(e) => e.currentTarget.style.background = 'var(--surface-2)'}
                     >
                       {n}
                     </button>
@@ -533,7 +534,7 @@ export default function LoginModal() {
                       borderRadius: '10px',
                       background: 'rgba(239, 68, 68, 0.1)',
                       border: '1px solid rgba(239, 68, 68, 0.2)',
-                      color: '#f87171',
+                      color: '#ef4444',
                       cursor: 'pointer',
                     }}
                   >
@@ -548,9 +549,9 @@ export default function LoginModal() {
                       fontSize: '1.25rem',
                       fontWeight: 600,
                       borderRadius: '10px',
-                      background: 'rgba(255, 255, 255, 0.06)',
-                      border: '1px solid var(--border, #334155)',
-                      color: '#f8fafc',
+                      background: 'var(--surface-2)',
+                      border: '1px solid var(--border)',
+                      color: 'var(--text)',
                       cursor: 'pointer',
                     }}
                   >
@@ -565,9 +566,9 @@ export default function LoginModal() {
                       fontSize: '1rem',
                       fontWeight: 600,
                       borderRadius: '10px',
-                      background: 'rgba(255, 255, 255, 0.06)',
-                      border: '1px solid var(--border, #334155)',
-                      color: '#94a3b8',
+                      background: 'var(--surface-2)',
+                      border: '1px solid var(--border)',
+                      color: 'var(--text-muted)',
                       cursor: 'pointer',
                     }}
                   >
@@ -585,7 +586,8 @@ export default function LoginModal() {
                     fontSize: '0.95rem',
                     fontWeight: 600,
                     borderRadius: '10px',
-                    background: 'var(--primary, #c96442)',
+                    background: 'linear-gradient(135deg, var(--primary) 0%, var(--primary-darker) 100%)',
+                    boxShadow: '0 4px 12px rgba(var(--primary-rgb), 0.32)',
                     color: '#fff',
                     border: 'none',
                     cursor: busy || pin.length < 4 ? 'not-allowed' : 'pointer',
