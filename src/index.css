@@ -619,6 +619,91 @@ body {
 }
 .mobile-topbar .topbar-btn { flex-shrink: 0; border-color: transparent; background: rgba(255,255,255,0.08); color: inherit; }
 
+/* Topbar User Switcher Pill (Multi-User mode) */
+.topbar-user-pill {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  height: 36px;
+  padding: 0 0.65rem 0 0.35rem;
+  border-radius: 999px;
+  border: 1px solid var(--border-color);
+  background: var(--card-bg);
+  color: var(--text-primary);
+  cursor: pointer;
+  font-family: var(--font-sans);
+  text-decoration: none;
+  box-shadow: 0 2px 6px rgba(20, 20, 19, 0.05);
+  transition: all 0.15s ease;
+  user-select: none;
+}
+
+.topbar-user-pill:hover {
+  background: var(--surface-hover);
+  border-color: var(--line-strong);
+  box-shadow: 0 4px 10px rgba(20, 20, 19, 0.08);
+  transform: translateY(-1px);
+}
+
+.topbar-user-pill:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+}
+
+.topbar-user-avatar {
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  background: linear-gradient(135deg, var(--primary), var(--primary-darker));
+  color: #ffffff;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 0.75rem;
+  font-weight: 700;
+  box-shadow: 0 2px 6px rgba(var(--primary-rgb), 0.3);
+  flex-shrink: 0;
+}
+
+.topbar-user-name {
+  font-size: 0.82rem;
+  font-weight: 600;
+  color: var(--ink);
+  white-space: nowrap;
+}
+
+.topbar-user-role {
+  font-size: 0.68rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  padding: 0.1rem 0.45rem;
+  border-radius: 999px;
+  background: var(--surface-2);
+  border: 1px solid var(--border-color);
+  color: var(--ink-2);
+  white-space: nowrap;
+}
+
+.topbar-user-switch-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  font-size: 0.72rem;
+  font-weight: 600;
+  color: var(--primary);
+  background: rgba(var(--primary-rgb), 0.08);
+  padding: 0.12rem 0.45rem;
+  border-radius: 6px;
+  white-space: nowrap;
+  transition: background 0.15s ease;
+}
+
+.topbar-user-pill:hover .topbar-user-switch-badge {
+  background: rgba(var(--primary-rgb), 0.16);
+}
+
 .mobile-topbar,
 .sidebar-backdrop { display: none; }
 @media (max-width: 768px) {

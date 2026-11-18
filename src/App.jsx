@@ -1198,30 +1198,23 @@ function App() {
           {multiUserEnabled && currentUser && (
             <button
               type="button"
-              className="topbar-btn"
+              className="topbar-user-pill"
               onClick={switchUser}
-              title={`Logged in as ${currentUser.name || currentUser.username} (${activeRole?.name || currentUser.role}) - Click to Switch User`}
-              style={{
-                display: 'inline-flex',
-                alignItems: 'center',
-                gap: '0.45rem',
-                padding: '0.35rem 0.8rem',
-                borderRadius: '20px',
-                fontSize: '0.82rem',
-                background: 'rgba(59, 130, 246, 0.12)',
-                border: '1px solid rgba(59, 130, 246, 0.3)',
-                color: '#38bdf8',
-                cursor: 'pointer',
-                fontWeight: 600,
-                marginRight: 'auto',
-              }}
+              title={`Logged in as ${currentUser.name || currentUser.username} (${activeRole?.name || currentUser.role}) — Click to Switch User`}
             >
-              <User size={14} strokeWidth={1.75} style={{ verticalAlign: 'middle', marginRight: 4 }} />
-              <span>{currentUser.name || currentUser.username}</span>
-              <span style={{ fontSize: '0.74rem', opacity: 0.8, textTransform: 'capitalize' }}>
-                ({activeRole?.name || currentUser.role})
+              <div className="topbar-user-avatar">
+                {(currentUser.name || currentUser.username)[0].toUpperCase()}
+              </div>
+              <span className="topbar-user-name">
+                {currentUser.name || currentUser.username}
               </span>
-              <span style={{ fontSize: '0.72rem', opacity: 0.6, marginLeft: '0.2rem' }}>Switch</span>
+              <span className="topbar-user-role">
+                {activeRole?.name || currentUser.role}
+              </span>
+              <span className="topbar-user-switch-badge">
+                <ArrowRightLeft size={11} strokeWidth={2.2} />
+                <span>Switch</span>
+              </span>
             </button>
           )}
           {topActions}
