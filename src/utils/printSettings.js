@@ -137,7 +137,13 @@ export const DEFAULT_PRINT_SETTINGS = {
   // paths exist: `corporate` → classic + CSS class variant,
   // `minimalist` → minimal + CSS class variant. See InvoicePreview.jsx
   // `pdfStyleRaw` mapping (audit L8 comment fix). --
-  pdfTemplate: 'modern',     // 'modern' | 'classic' | 'minimal' | 'corporate' | 'minimalist'
+  // -- PDF template style.
+  // 'tally' → Tally Prime authentic ruled box grid (Indian GST standard)
+  // 'boxed' → Busy Accounting ruled transport/party layout
+  // 'modern' → myBillBook / Vyapar modern Indian GST invoice with banner
+  // 'classic' | 'minimal' | 'corporate' | 'minimalist'
+  pdfTemplate: 'tally',
+  activePresetId: 'tally',
 
   // -- Company letterhead --
   letterheadEnabled: false,

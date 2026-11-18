@@ -259,10 +259,10 @@ const InvoicePreview = React.forwardRef(({ profile: profileProp, client, details
     || accentColors[invoiceType]
     || accentColors['tax-invoice'];
   // v1.9.1 — template style. Priority: per-invoice options.pdfStyle → app-wide
-  // printSettings.pdfTemplate → 'classic' fallback. Also accept the new
+  // printSettings.pdfTemplate → 'tally' fallback. Also accept the new
   // "corporate" and "minimalist" values that map to existing render paths
   // with slight tweaks (colour tint + spacing) applied via CSS class.
-  const pdfStyleRaw = options.pdfStyle || _ps.pdfTemplate || 'classic';
+  const pdfStyleRaw = options.pdfStyle || _ps.pdfTemplate || 'tally';
   const pdfStyle = ['corporate', 'minimalist'].includes(pdfStyleRaw)
     ? (pdfStyleRaw === 'corporate' ? 'classic' : 'minimal')
     : pdfStyleRaw;

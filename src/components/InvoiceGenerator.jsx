@@ -324,7 +324,7 @@ const DEFAULT_OPTIONS = {
   selectedAccountId: null,   // null ⇒ resolve via last-used / default / first-active at render time
   showAccountLabel: false,   // when true, prints "Pay via: <account label>" above the bank block
   accentColor: '',
-  pdfStyle: 'classic',
+  pdfStyle: '', // default to app-wide printSettings.pdfTemplate (active visual preset)
   // v1.10.22 — invoice-level (whole-bill) discount. Treated as a cash
   // discount / trade allowance applied AFTER tax. Doesn't affect the
   // GSTR-1 taxable value (which per Section 15(3) requires pre-supply
@@ -375,11 +375,11 @@ const OPTION_GROUP_HELP = {
 };
 
 const PDF_STYLES = [
-  { id: 'classic', label: 'Classic', desc: 'Clean with top accent bar' },
-  { id: 'modern', label: 'Modern', desc: 'Bold header with color block' },
+  { id: 'tally', label: 'Tally Prime', desc: 'Official Tally layout: ruled boxes, order & dispatch, HSN tax summary, declaration' },
+  { id: 'boxed', label: 'Busy GST', desc: 'Busy Accounting format: ruled transport, vehicle & party boxes' },
+  { id: 'modern', label: 'myBillBook / Vyapar', desc: 'Modern GST invoice with color header ribbon, dual party cards, and QR' },
+  { id: 'classic', label: 'Classic', desc: 'Clean layout with top accent bar' },
   { id: 'minimal', label: 'Minimal', desc: 'Simple, borderless layout' },
-  { id: 'boxed', label: 'Boxed grid', desc: 'Every section in ruled boxes, item table filled to a fixed height' },
-  { id: 'tally', label: 'Tally style', desc: 'The Tally layout: order and dispatch boxes, HSN tax summary, declaration' },
 ];
 
 // v1.10.7 — audit H14. Extracted from the inline `items.map(...)` block
@@ -1356,6 +1356,17 @@ export default function InvoiceGenerator({ onBack, profile: profileProp, editing
         });
       }
     }).catch(() => {});
+  }, [editingSaved]);
+
+  // Listen for printSettingsUpdated to live-sync template preview when presets change
+  useEffect(() => {
+    const handleSettingsUpdate = (e) => {
+      if (!editingSaved && e?.detail?.pdfTemplate) {
+        setInvoiceOptions(prev => ({ ...prev, pdfStyle: e.detail.pdfTemplate }));
+      }
+    };
+    window.addEventListener('printSettingsUpdated', handleSettingsUpdate);
+    return () => window.removeEventListener('printSettingsUpdated', handleSettingsUpdate);
   }, [editingSaved]);
 
   // v1.10.37 — Debounced sessionStorage draft save. Previously the
@@ -4725,7 +4736,7 @@ export default function InvoiceGenerator({ onBack, profile: profileProp, editing
                   <div style={{ display: 'flex', gap: '0.5rem' }}>
                     {PDF_STYLES.map(s => (
                       <button key={s.id} type="button"
-                        className={`type-chip ${(invoiceOptions.pdfStyle || 'classic') === s.id ? 'type-chip-active' : ''}`}
+                        className={`type-chip ${(invoiceOptions.pdfStyle || getPrintSettings().pdfTemplate || 'tally') === s.id ? 'type-chip-active' : ''}`}
                         onClick={() => setInvoiceOptions(prev => ({ ...prev, pdfStyle: s.id }))}
                         title={s.desc}>{s.label}</button>
                     ))}

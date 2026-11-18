@@ -52,6 +52,60 @@ import HelpButton from './HelpButton';
 // invoice thumbnail instead of the old 3-color strip.
 const DESIGN_PRESETS = [
   {
+    id: 'tally',
+    name: 'Tally Prime',
+    icon: '🏛️',
+    description: 'Official Tally Prime boxed grid. Dual buyer & consignee boxes, HSN tax summary, order & dispatch, and declaration.',
+    tag: 'Indian GST · Universal Standard',
+    settings: {
+      pdfTemplate: 'tally',
+      userColorsEnabled: true,
+      pdfPrimaryText: '#111827', pdfMutedText: '#374151',
+      pdfAccent: '#1f2937', pdfAccentText: '#ffffff',
+      pdfHeaderBg: '#ffffff', pdfDividerColor: '#1f2937',
+      fontFamily: 'sans', fontWeight: 'bold', fontSize: 'medium',
+      lineSpacing: 'compact', allCaps: false,
+      headerAlign: 'center', headerCaps: true, contrast: 'high',
+      showHsnSummary: true, showTaxInWords: true, showDeclaration: true,
+    },
+  },
+  {
+    id: 'busy',
+    name: 'Busy GST',
+    icon: '📊',
+    description: 'Classic Busy Accounting ruled-box layout. Transport, vehicle, e-way bill & dual party boxes with fixed-height item grid.',
+    tag: 'Traders · Wholesale · FMCG',
+    settings: {
+      pdfTemplate: 'boxed',
+      userColorsEnabled: true,
+      pdfPrimaryText: '#111827', pdfMutedText: '#374151',
+      pdfAccent: '#1e3a8a', pdfAccentText: '#ffffff',
+      pdfHeaderBg: '#ffffff', pdfDividerColor: '#1f2937',
+      fontFamily: 'sans', fontWeight: 'bold', fontSize: 'medium',
+      lineSpacing: 'compact', allCaps: false,
+      headerAlign: 'center', headerCaps: true, contrast: 'high',
+      showHsnSummary: true, showTaxInWords: true, showDeclaration: true,
+    },
+  },
+  {
+    id: 'vyapar',
+    name: 'myBillBook / Vyapar',
+    icon: '📱',
+    description: 'Modern Indian GST invoice. Clean color header ribbon, Bill To & Ship To cards, tax breakup & instant UPI QR.',
+    tag: 'Retail · Modern GST · Mobile',
+    settings: {
+      pdfTemplate: 'modern',
+      userColorsEnabled: true,
+      pdfPrimaryText: '#0f172a', pdfMutedText: '#475569',
+      pdfAccent: '#0d9488', pdfAccentText: '#ffffff',
+      pdfHeaderBg: '#f0fdfa', pdfDividerColor: '#99f6e4',
+      fontFamily: 'sans', fontWeight: 'bold', fontSize: 'medium',
+      lineSpacing: 'normal', allCaps: false,
+      headerAlign: 'left', headerCaps: true, contrast: 'high',
+      showHsnSummary: true, showTaxInWords: true, showDeclaration: true,
+    },
+  },
+  {
     id: 'modern',
     name: 'Aurora',
     icon: '✦',
@@ -540,7 +594,14 @@ export default function PrintSettings() {
                 onClick={() => {
                   const next = { ...settings, ...preset.settings, activePresetId: preset.id };
                   setSettings(next); savePrintSettings(next);
-                  toast(`Applied "${preset.name}" design — every setting still editable below`, 'success');
+                  try {
+                    const saved = localStorage.getItem('freegstbill_invoiceOptions');
+                    const opts = saved ? JSON.parse(saved) : {};
+                    opts.pdfStyle = preset.settings.pdfTemplate;
+                    localStorage.setItem('freegstbill_invoiceOptions', JSON.stringify(opts));
+                  } catch {}
+                  window.dispatchEvent(new CustomEvent('printSettingsUpdated', { detail: next }));
+                  toast(`Applied "${preset.name}" design — preview updated!`, 'success');
                 }}
                 style={{
                   padding: 0,
@@ -557,52 +618,184 @@ export default function PrintSettings() {
                 onMouseLeave={(e) => { e.currentTarget.style.transform = 'translateY(0)'; }}
                 title={preset.description}
               >
-                {/* Mini invoice mockup — actual palette + font family */}
-                <div style={{
-                  height: 110,
-                  background: s.pdfHeaderBg || '#ffffff',
-                  padding: '10px 12px',
-                  display: 'flex', flexDirection: 'column', gap: 6,
-                  fontFamily: mockupFont,
-                  borderBottom: `1px solid ${s.pdfDividerColor || '#e5e5e5'}`,
-                }}>
-                  {/* Header row: business name + INVOICE label */}
-                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline' }}>
-                    <span style={{
-                      fontSize: 10, fontWeight: 700,
-                      color: s.pdfPrimaryText || '#0f172a',
-                      letterSpacing: s.allCaps || s.headerCaps ? '0.05em' : '0',
-                      textTransform: (s.allCaps || s.headerCaps) ? 'uppercase' : 'none',
-                    }}>BUSINESS</span>
-                    <span style={{
-                      fontSize: 8, fontWeight: 700,
-                      color: s.pdfAccent || '#1e40af',
-                      letterSpacing: '0.08em',
-                    }}>INVOICE</span>
-                  </div>
-                  {/* Accent divider */}
-                  <div style={{ height: 2, background: s.pdfAccent || '#1e40af', width: '35%' }} />
-                  {/* Body rows */}
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: 3, marginTop: 2 }}>
-                    <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-                      <div style={{ height: 4, background: s.pdfMutedText || '#94a3b8', width: '55%', borderRadius: 1, opacity: 0.6 }} />
-                      <div style={{ height: 4, background: s.pdfMutedText || '#94a3b8', width: '18%', borderRadius: 1, opacity: 0.6 }} />
-                    </div>
-                    <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-                      <div style={{ height: 4, background: s.pdfMutedText || '#94a3b8', width: '45%', borderRadius: 1, opacity: 0.4 }} />
-                      <div style={{ height: 4, background: s.pdfMutedText || '#94a3b8', width: '15%', borderRadius: 1, opacity: 0.4 }} />
-                    </div>
-                  </div>
-                  {/* Total pill — accent bg + accentText for legibility */}
+                {/* Mini invoice mockup — customized per template style */}
+                {s.pdfTemplate === 'tally' ? (
                   <div style={{
-                    marginTop: 'auto', alignSelf: 'flex-end',
-                    background: s.pdfAccent || '#1e40af',
-                    color: s.pdfAccentText || '#ffffff',
-                    fontSize: 8, fontWeight: 700,
-                    padding: '2px 8px', borderRadius: 3,
-                    letterSpacing: '0.04em',
-                  }}>TOTAL ₹1,250</div>
-                </div>
+                    height: 110,
+                    background: '#ffffff',
+                    padding: '6px 8px',
+                    display: 'flex', flexDirection: 'column',
+                    fontFamily: mockupFont,
+                    borderBottom: '1px solid #1f2937',
+                    fontSize: 7,
+                    boxSizing: 'border-box',
+                  }}>
+                    <div style={{ textAlign: 'center', fontWeight: 800, fontSize: 8, letterSpacing: '0.04em', color: '#111827', borderBottom: '1px solid #1f2937', paddingBottom: 2 }}>
+                      TAX INVOICE
+                    </div>
+                    <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', borderBottom: '1px solid #1f2937', fontSize: 6.5 }}>
+                      <div style={{ borderRight: '1px solid #1f2937', padding: '2px 3px' }}>
+                        <strong style={{ fontSize: 7 }}>Your Business</strong>
+                        <div style={{ color: '#4b5563', fontSize: 6 }}>GSTIN: 27AAAAA0000A1Z5</div>
+                        <div style={{ marginTop: 1, borderTop: '1px dashed #cbd5e1', paddingTop: 1 }}>
+                          <span style={{ fontSize: 6, color: '#6b7280' }}>Buyer:</span> Client Name
+                        </div>
+                      </div>
+                      <div style={{ padding: '2px 3px' }}>
+                        <div><span style={{ color: '#6b7280' }}>Inv No:</span> <strong>INV-001</strong></div>
+                        <div><span style={{ color: '#6b7280' }}>Dated:</span> 18-Nov-26</div>
+                        <div><span style={{ color: '#6b7280' }}>Despatch:</span> Road / Delhi</div>
+                      </div>
+                    </div>
+                    <div style={{ flex: 1, borderBottom: '1px solid #1f2937', display: 'flex', flexDirection: 'column', fontSize: 6.5 }}>
+                      <div style={{ display: 'flex', background: '#f3f4f6', borderBottom: '1px solid #1f2937', fontWeight: 700, padding: '1px 2px', textAlign: 'center' }}>
+                        <div style={{ width: 14, borderRight: '1px solid #1f2937' }}>#</div>
+                        <div style={{ flex: 1, borderRight: '1px solid #1f2937' }}>Description</div>
+                        <div style={{ width: 22, borderRight: '1px solid #1f2937' }}>HSN</div>
+                        <div style={{ width: 18, borderRight: '1px solid #1f2937' }}>Qty</div>
+                        <div style={{ width: 28 }}>Amount</div>
+                      </div>
+                      <div style={{ display: 'flex', padding: '1px 2px', flex: 1 }}>
+                        <div style={{ width: 14, borderRight: '1px solid #1f2937', textAlign: 'center' }}>1</div>
+                        <div style={{ flex: 1, borderRight: '1px solid #1f2937', paddingLeft: 2 }}>Item Goods</div>
+                        <div style={{ width: 22, borderRight: '1px solid #1f2937', textAlign: 'center' }}>8471</div>
+                        <div style={{ width: 18, borderRight: '1px solid #1f2937', textAlign: 'right' }}>2 Pcs</div>
+                        <div style={{ width: 28, textAlign: 'right', fontWeight: 600 }}>1,250.00</div>
+                      </div>
+                    </div>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', paddingTop: 2, fontSize: 6.5 }}>
+                      <span style={{ fontSize: 6, color: '#4b5563' }}>HSN Summary ✓ E.&amp;O.E</span>
+                      <strong style={{ fontSize: 7.5, color: '#111827' }}>Total: ₹1,250.00</strong>
+                    </div>
+                  </div>
+                ) : s.pdfTemplate === 'boxed' ? (
+                  <div style={{
+                    height: 110,
+                    background: '#ffffff',
+                    padding: '6px 8px',
+                    display: 'flex', flexDirection: 'column',
+                    fontFamily: mockupFont,
+                    borderBottom: '1px solid #1e3a8a',
+                    fontSize: 7,
+                    boxSizing: 'border-box',
+                  }}>
+                    <div style={{ textAlign: 'center', fontWeight: 800, fontSize: 8.5, color: '#1e3a8a', borderBottom: '1px solid #1f2937', paddingBottom: 2 }}>
+                      YOUR BUSINESS
+                      <div style={{ fontSize: 6, fontWeight: 700, color: '#4b5563' }}>TAX INVOICE (BUSY)</div>
+                    </div>
+                    <div style={{ display: 'grid', gridTemplateColumns: '1.2fr 0.8fr', borderBottom: '1px solid #1f2937', fontSize: 6.5 }}>
+                      <div style={{ borderRight: '1px solid #1f2937', padding: '2px 3px' }}>
+                        <div><span style={{ color: '#6b7280' }}>Party:</span> <strong>M/S TRADERS</strong></div>
+                        <div style={{ color: '#4b5563', fontSize: 6 }}>GSTIN: 07AAAAA0000A1Z5</div>
+                      </div>
+                      <div style={{ padding: '2px 3px' }}>
+                        <div><span style={{ color: '#6b7280' }}>Bill:</span> <strong>BSY/26/104</strong></div>
+                        <div><span style={{ color: '#6b7280' }}>Veh:</span> DL-01-AB-1234</div>
+                      </div>
+                    </div>
+                    <div style={{ flex: 1, borderBottom: '1px solid #1f2937', display: 'flex', flexDirection: 'column', fontSize: 6.5 }}>
+                      <div style={{ display: 'flex', background: '#eff6ff', borderBottom: '1px solid #1f2937', fontWeight: 700, padding: '1px 2px' }}>
+                        <div style={{ flex: 1, borderRight: '1px solid #1f2937' }}>Item Details</div>
+                        <div style={{ width: 22, borderRight: '1px solid #1f2937', textAlign: 'center' }}>Qty</div>
+                        <div style={{ width: 26, textAlign: 'right' }}>Total</div>
+                      </div>
+                      <div style={{ display: 'flex', padding: '1px 2px', flex: 1 }}>
+                        <div style={{ flex: 1, borderRight: '1px solid #1f2937' }}>Wholesale Pack</div>
+                        <div style={{ width: 22, borderRight: '1px solid #1f2937', textAlign: 'center' }}>10 Box</div>
+                        <div style={{ width: 26, textAlign: 'right', fontWeight: 600 }}>1,250.00</div>
+                      </div>
+                    </div>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', paddingTop: 2, fontSize: 6.5 }}>
+                      <span style={{ fontSize: 6, color: '#1e3a8a', fontWeight: 600 }}>Transport &amp; E-Way</span>
+                      <strong style={{ fontSize: 7.5, color: '#1e3a8a' }}>₹1,250.00</strong>
+                    </div>
+                  </div>
+                ) : preset.id === 'vyapar' ? (
+                  <div style={{
+                    height: 110,
+                    background: '#ffffff',
+                    padding: 0,
+                    display: 'flex', flexDirection: 'column',
+                    fontFamily: mockupFont,
+                    borderBottom: '1px solid #0d9488',
+                    overflow: 'hidden',
+                    boxSizing: 'border-box',
+                  }}>
+                    <div style={{ background: '#0d9488', color: '#ffffff', padding: '4px 8px', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                      <strong style={{ fontSize: 7.5, letterSpacing: '0.04em' }}>YOUR BUSINESS</strong>
+                      <span style={{ fontSize: 6.5, fontWeight: 700, background: 'rgba(255,255,255,0.25)', padding: '1px 4px', borderRadius: 2 }}>TAX INVOICE</span>
+                    </div>
+                    <div style={{ padding: '4px 8px', display: 'flex', flexDirection: 'column', gap: 4, flex: 1 }}>
+                      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 4, fontSize: 6.5 }}>
+                        <div style={{ background: '#f0fdfa', border: '1px solid #ccfbf1', borderRadius: 3, padding: '2px 4px' }}>
+                          <div style={{ fontSize: 5.5, color: '#0d9488', fontWeight: 700 }}>BILL TO</div>
+                          <strong style={{ fontSize: 6.5 }}>Customer Name</strong>
+                        </div>
+                        <div style={{ background: '#f8fafc', border: '1px solid #e2e8f0', borderRadius: 3, padding: '2px 4px' }}>
+                          <div style={{ fontSize: 5.5, color: '#64748b', fontWeight: 700 }}>DETAILS</div>
+                          <div style={{ fontSize: 6 }}>#INV-042 · 18/11/26</div>
+                        </div>
+                      </div>
+                      <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 6.5, borderBottom: '1px solid #e2e8f0', paddingBottom: 2 }}>
+                        <span>Item 1 (GST 18%)</span>
+                        <strong>₹1,250.00</strong>
+                      </div>
+                      <div style={{ marginTop: 'auto', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                        <span style={{ fontSize: 6, color: '#0d9488', fontWeight: 600 }}>UPI QR · Bank Transfer</span>
+                        <div style={{ background: '#0d9488', color: '#ffffff', fontSize: 7, fontWeight: 700, padding: '1px 6px', borderRadius: 2 }}>
+                          TOTAL ₹1,250
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                ) : (
+                  <div style={{
+                    height: 110,
+                    background: s.pdfHeaderBg || '#ffffff',
+                    padding: '10px 12px',
+                    display: 'flex', flexDirection: 'column', gap: 6,
+                    fontFamily: mockupFont,
+                    borderBottom: `1px solid ${s.pdfDividerColor || '#e5e5e5'}`,
+                    boxSizing: 'border-box',
+                  }}>
+                    {/* Header row: business name + INVOICE label */}
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline' }}>
+                      <span style={{
+                        fontSize: 10, fontWeight: 700,
+                        color: s.pdfPrimaryText || '#0f172a',
+                        letterSpacing: s.allCaps || s.headerCaps ? '0.05em' : '0',
+                        textTransform: (s.allCaps || s.headerCaps) ? 'uppercase' : 'none',
+                      }}>BUSINESS</span>
+                      <span style={{
+                        fontSize: 8, fontWeight: 700,
+                        color: s.pdfAccent || '#1e40af',
+                        letterSpacing: '0.08em',
+                      }}>INVOICE</span>
+                    </div>
+                    {/* Accent divider */}
+                    <div style={{ height: 2, background: s.pdfAccent || '#1e40af', width: '35%' }} />
+                    {/* Body rows */}
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: 3, marginTop: 2 }}>
+                      <div style={{ display: 'flex', justifyContent: 'space-between' }}>
+                        <div style={{ height: 4, background: s.pdfMutedText || '#94a3b8', width: '55%', borderRadius: 1, opacity: 0.6 }} />
+                        <div style={{ height: 4, background: s.pdfMutedText || '#94a3b8', width: '18%', borderRadius: 1, opacity: 0.6 }} />
+                      </div>
+                      <div style={{ display: 'flex', justifyContent: 'space-between' }}>
+                        <div style={{ height: 4, background: s.pdfMutedText || '#94a3b8', width: '45%', borderRadius: 1, opacity: 0.4 }} />
+                        <div style={{ height: 4, background: s.pdfMutedText || '#94a3b8', width: '15%', borderRadius: 1, opacity: 0.4 }} />
+                      </div>
+                    </div>
+                    {/* Total pill — accent bg + accentText for legibility */}
+                    <div style={{
+                      marginTop: 'auto', alignSelf: 'flex-end',
+                      background: s.pdfAccent || '#1e40af',
+                      color: s.pdfAccentText || '#ffffff',
+                      fontSize: 8, fontWeight: 700,
+                      padding: '2px 8px', borderRadius: 3,
+                      letterSpacing: '0.04em',
+                    }}>TOTAL ₹1,250</div>
+                  </div>
+                )}
 
                 {/* Label + tag row */}
                 <div style={{ padding: '0.55rem 0.75rem', display: 'flex', flexDirection: 'column', gap: 3 }}>
@@ -1067,13 +1260,13 @@ export default function PrintSettings() {
           <SettingGroup title="PDF template style (visual design)" doc="print-settings#template">
             <SelectRow label="Template" value={settings.pdfTemplate} onChange={v => set({ pdfTemplate: v })}
               options={[
-                ['modern', 'Modern (colorful header · default)'],
-                ['classic', 'Classic (professional / conservative)'],
-                ['minimal', 'Minimal (clean / whitespace)'],
-                ['corporate', 'Corporate (formal blue/navy)'],
-                ['minimalist', 'Minimalist (grayscale + Inter)'],
-                ['boxed', 'Boxed grid (ruled boxes, like a quotation pad)'],
-                ['tally', 'Tally style (order boxes, HSN tax summary, declaration)'],
+                ['tally', 'Tally Prime (Official ruled boxes, HSN summary, declaration)'],
+                ['boxed', 'Busy GST (Ruled transport, vehicle & party boxes)'],
+                ['modern', 'myBillBook / Vyapar (Modern colorful header & party cards)'],
+                ['classic', 'Classic (Professional / conservative top accent)'],
+                ['minimal', 'Minimal (Clean / whitespace)'],
+                ['corporate', 'Corporate (Formal blue/navy)'],
+                ['minimalist', 'Minimalist (Grayscale + Inter)'],
               ]}
               hint="Changes the header block and table styling of the A4/A5 PDF. Thermal receipts use their own compact template." />
           </SettingGroup>
