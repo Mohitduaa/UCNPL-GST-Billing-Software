@@ -1,22 +1,10 @@
 import { useState, useEffect, useCallback, useRef } from 'react';
-import { AlertTriangle, Trash2, HelpCircle } from 'lucide-react';
+import { AlertTriangle, Trash2, HelpCircle, ShieldAlert, CheckCircle2, X } from 'lucide-react';
 
-// v1.10.34 — In-app replacement for `window.confirm()` and `window.prompt()`.
-// The native dialogs look like OS chrome (title bar with the URL, generic
-// OK/Cancel buttons, no branding, no icon), which broke the product's
-// visual identity every time the user hit Delete on an invoice. Now every
-// destructive / decision-requiring action opens a proper themed modal that
-// matches the rest of the app.
-//
-// API mirrors the native calls so replacement is mechanical:
-//   BEFORE:  if (!confirm('Delete this invoice?')) return;
-//   AFTER:   if (!await confirmAction({ title: 'Delete invoice?', ... })) return;
-//
-//   BEFORE:  const v = window.prompt('Custom rate (%)', '12');
-//   AFTER:   const v = await promptAction({ title: 'Custom rate (%)', defaultValue: '12' });
-//
-// The container mounts once at App root. All active calls are queued; only
-// one modal shows at a time so the visual flow stays clean.
+// v1.10.84 — In-app replacement for `window.confirm()` and `window.prompt()`.
+// Styled specifically to match the Terracotta / Linen design language:
+// 44px gradient squircle badge, card radius 18px, warm blur backdrop,
+// and smooth pop entrance.
 
 let dispatchFn = null;
 
@@ -29,6 +17,8 @@ let dispatchFn = null;
  * @param {string} [options.confirmLabel='Confirm'] - Text on the primary action button
  * @param {string} [options.cancelLabel='Cancel'] - Text on the secondary/dismiss button
  * @param {'danger'|'warning'|'default'} [options.tone='default'] - Colour scheme
+ * @param {string} [options.badge] - Optional custom badge chip text
+ * @param {any} [options.icon] - Optional custom Lucide icon component
  * @returns {Promise<boolean>} - true if user confirmed, false if cancelled or dismissed
  */
 export function confirmAction(options) {
@@ -66,6 +56,62 @@ export function promptAction(options) {
   });
 }
 
+/**
+ * Open an in-app informational alert modal.
+ *
+ * @param {Object|string} options
+ * @returns {Promise<void>}
+ */
+export function alertAction(options) {
+  return new Promise((resolve) => {
+    if (typeof dispatchFn !== 'function') {
+      window.alert(typeof options === 'string' ? options : (options?.message || options?.title || ''));
+      resolve();
+      return;
+    }
+    const opt = typeof options === 'string' ? { title: options } : options;
+    dispatchFn({ ...opt, kind: 'alert', resolve });
+  });
+}
+
+function getIconForModal(modal) {
+  if (modal.icon) return modal.icon;
+  const tone = modal.tone || 'default';
+  const title = (modal.title || '').toLowerCase();
+  const msg = (modal.message || '').toLowerCase();
+
+  if (tone === 'danger') {
+    if (title.includes('revoke') || title.includes('device') || msg.includes('device')) {
+      return ShieldAlert;
+    }
+    if (title.includes('delete') || msg.includes('delete') || title.includes('remove') || msg.includes('remove')) {
+      return Trash2;
+    }
+    return AlertTriangle;
+  }
+  if (tone === 'warning') {
+    return AlertTriangle;
+  }
+  if (modal.kind === 'prompt') {
+    return HelpCircle;
+  }
+  return CheckCircle2;
+}
+
+function getBadgeForModal(modal) {
+  if (modal.badge) return modal.badge;
+  const tone = modal.tone || 'default';
+  const title = (modal.title || '').toLowerCase();
+  if (tone === 'danger') {
+    if (title.includes('revoke') || title.includes('device')) return 'Device Security';
+    if (title.includes('delete')) return 'Delete Action';
+    return 'Action Required';
+  }
+  if (tone === 'warning') return 'Notice';
+  if (modal.kind === 'prompt') return 'Input Required';
+  return 'Confirmation';
+}
+
 export default function ConfirmModalContainer() {
   const [modal, setModal] = useState(null);
   const [value, setValue] = useState('');
@@ -82,26 +128,23 @@ export default function ConfirmModalContainer() {
     return () => { dispatchFn = null; };
   }, [dispatch]);
 
-  // Autofocus the input on prompt, or the confirm button on confirm.
+  // Autofocus the input on prompt, or the action button on confirm/alert.
   useEffect(() => {
     if (!modal) {
-      // Return focus to whatever was focused before the modal opened.
       previousActiveElement.current?.focus?.();
       previousActiveElement.current = null;
       return;
     }
     previousActiveElement.current = document.activeElement;
-    // Wait a tick so the modal is in the DOM before focusing.
     const t = setTimeout(() => {
       if (modal.kind === 'prompt' && inputRef.current) {
         inputRef.current.focus();
         inputRef.current.select();
       } else {
-        // Confirm modal — focus the primary button.
-        const btn = document.querySelector('.confirm-modal-primary');
+        const btn = document.querySelector('.confirm-modal-btn-action');
         btn?.focus?.();
       }
-    }, 30);
+    }, 40);
     return () => clearTimeout(t);
   }, [modal]);
 
@@ -117,13 +160,14 @@ export default function ConfirmModalContainer() {
     setModal(null);
   }, [modal, value]);
 
-  // Keyboard: Enter → confirm, Esc → cancel.
+  // Keyboard: Enter -> confirm, Esc -> cancel.
   useEffect(() => {
     if (!modal) return;
     const onKey = (e) => {
-      if (e.key === 'Escape') { e.preventDefault(); cancel(); }
-      else if (e.key === 'Enter' && modal.kind === 'confirm') {
-        // Prompt handles Enter via its own form submit.
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        cancel();
+      } else if (e.key === 'Enter' && modal.kind !== 'prompt') {
         e.preventDefault();
         confirm();
       }
@@ -137,68 +181,89 @@ export default function ConfirmModalContainer() {
   const tone = modal.tone || 'default';
   const isDanger = tone === 'danger';
   const isWarning = tone === 'warning';
-  const Icon = isDanger ? Trash2 : isWarning ? AlertTriangle : HelpCircle;
-  const iconColor = isDanger ? 'var(--danger)' : isWarning ? '#f59e0b' : 'var(--primary)';
-  const iconBg = isDanger ? 'var(--danger-light)' : isWarning ? 'var(--warn-bg)' : 'var(--primary-light)';
+  const toneClass = isDanger ? 'tone-danger' : isWarning ? 'tone-warning' : 'tone-default';
 
-  const primaryLabel = modal.confirmLabel || (modal.kind === 'prompt' ? 'OK' : (isDanger ? 'Delete' : 'Confirm'));
+  const Icon = getIconForModal(modal);
+  const badgeText = getBadgeForModal(modal);
+
+  const primaryLabel = modal.confirmLabel || (modal.kind === 'prompt' ? 'OK' : modal.kind === 'alert' ? 'Got it' : (isDanger ? 'Delete' : 'Confirm'));
   const secondaryLabel = modal.cancelLabel || 'Cancel';
+  const isAlertKind = modal.kind === 'alert';
 
   return (
-    <div className="modal-overlay confirm-modal-overlay"
+    <div
+      className="confirm-modal-overlay"
       onClick={(e) => { if (e.target === e.currentTarget) cancel(); }}
       role="dialog"
       aria-modal="true"
       aria-labelledby="confirm-modal-title"
-      style={{ zIndex: 10000 }}>
-      <div className="modal-content confirm-modal-content" onClick={(e) => e.stopPropagation()}
-        style={{ maxWidth: 440, padding: '1.5rem' }}>
-        <div style={{ display: 'flex', gap: '0.9rem', alignItems: 'flex-start' }}>
-          <div style={{
-            width: 40, height: 40, borderRadius: 999, flexShrink: 0,
-            background: iconBg, color: iconColor,
-            display: 'flex', alignItems: 'center', justifyContent: 'center',
-          }}>
-            <Icon size={20} />
+    >
+      <div className="confirm-modal-card" onClick={(e) => e.stopPropagation()}>
+        {/* Close Button (X) */}
+        <button
+          type="button"
+          className="confirm-modal-close-btn"
+          onClick={cancel}
+          aria-label="Close dialog"
+        >
+          <X size={18} />
+        </button>
+
+        {/* Header with 44px Terracotta / Danger Squircle Badge */}
+        <div className={`confirm-modal-header ${toneClass}`}>
+          <div className={`confirm-modal-badge-icon ${toneClass}`}>
+            <Icon size={22} strokeWidth={2.2} />
           </div>
-          <div style={{ flex: 1, minWidth: 0 }}>
-            <h3 id="confirm-modal-title" style={{ margin: 0, fontSize: '1.05rem', lineHeight: 1.35 }}>
+          <div style={{ flex: 1, minWidth: 0, paddingRight: '1.5rem' }}>
+            {badgeText && (
+              <span className={`confirm-modal-meta-chip ${toneClass}`}>
+                {badgeText}
+              </span>
+            )}
+            <h3 id="confirm-modal-title" className="confirm-modal-title">
               {modal.title}
             </h3>
-            {modal.message && (
-              <p style={{ margin: '0.4rem 0 0', fontSize: '0.87rem', color: 'var(--text-muted)', lineHeight: 1.5, whiteSpace: 'pre-wrap' }}>
-                {modal.message}
-              </p>
-            )}
-            {modal.kind === 'prompt' && (
-              <form onSubmit={(e) => { e.preventDefault(); confirm(); }}>
-                <input
-                  ref={inputRef}
-                  type={modal.inputType || 'text'}
-                  className="form-input"
-                  value={value}
-                  onChange={(e) => setValue(e.target.value)}
-                  placeholder={modal.placeholder || ''}
-                  style={{ marginTop: '0.9rem', width: '100%' }}
-                />
-              </form>
-            )}
           </div>
         </div>
-        <div style={{ display: 'flex', gap: '0.5rem', justifyContent: 'flex-end', marginTop: '1.25rem' }}>
-          <button type="button" className="btn btn-secondary" onClick={cancel}
-            style={{ fontSize: '0.85rem', padding: '0.5rem 1rem' }}>
-            {secondaryLabel}
-          </button>
-          <button type="button"
-            className={`btn confirm-modal-primary ${isDanger ? '' : 'btn-primary'}`}
+
+        {/* Body Message & Prompt Input */}
+        <div className="confirm-modal-body">
+          {modal.message && (
+            <p className="confirm-modal-message">
+              {modal.message}
+            </p>
+          )}
+
+          {modal.kind === 'prompt' && (
+            <form onSubmit={(e) => { e.preventDefault(); confirm(); }}>
+              <input
+                ref={inputRef}
+                type={modal.inputType || 'text'}
+                className="confirm-modal-input"
+                value={value}
+                onChange={(e) => setValue(e.target.value)}
+                placeholder={modal.placeholder || ''}
+              />
+            </form>
+          )}
+        </div>
+
+        {/* Footer with Terracotta / Danger Styled Buttons */}
+        <div className="confirm-modal-footer">
+          {!isAlertKind && (
+            <button
+              type="button"
+              className="confirm-modal-btn-cancel"
+              onClick={cancel}
+            >
+              {secondaryLabel}
+            </button>
+          )}
+          <button
+            type="button"
+            className={`confirm-modal-btn-action ${toneClass}`}
             onClick={confirm}
-            style={{
-              fontSize: '0.85rem', padding: '0.5rem 1.1rem',
-              ...(isDanger ? {
-                background: 'var(--danger)', color: '#fff', border: 'none',
-              } : {}),
-            }}>
+          >
             {primaryLabel}
           </button>
         </div>
