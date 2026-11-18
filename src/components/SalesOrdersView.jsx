@@ -239,7 +239,7 @@ export default function SalesOrdersView({
             padding: '1rem 1.15rem',
             borderRadius: 10,
             borderLeft: '4px solid var(--primary)',
-            background: statusFilter === 'all' ? 'rgba(30, 64, 175, 0.05)' : undefined,
+            background: statusFilter === 'all' ? 'rgba(var(--primary-rgb), 0.08)' : undefined,
             cursor: 'pointer',
             transition: 'background-color 0.15s ease',
           }}
@@ -257,16 +257,16 @@ export default function SalesOrdersView({
           style={{
             padding: '1rem 1.15rem',
             borderRadius: 10,
-            borderLeft: '4px solid #2563eb',
+            borderLeft: '4px solid #3d6a92',
             cursor: 'pointer',
-            background: statusFilter === 'confirmed' ? 'rgba(37, 99, 235, 0.08)' : undefined,
+            background: statusFilter === 'confirmed' ? 'rgba(61, 106, 146, 0.08)' : undefined,
             transition: 'background-color 0.15s ease',
           }}
           onClick={() => setStatusFilter(statusFilter === 'confirmed' ? 'all' : 'confirmed')}
           title="Click to filter Confirmed orders"
         >
-          <div style={{ fontSize: '0.76rem', color: '#2563eb', textTransform: 'uppercase', fontWeight: 600, letterSpacing: '0.03em', marginBottom: '0.35rem' }}>Confirmed</div>
-          <div style={{ fontSize: '1.55rem', fontWeight: 700, lineHeight: 1.15, marginBottom: '0.3rem', color: '#2563eb' }}>{metrics.confirmedCount}</div>
+          <div style={{ fontSize: '0.76rem', color: '#3d6a92', textTransform: 'uppercase', fontWeight: 600, letterSpacing: '0.03em', marginBottom: '0.35rem' }}>Confirmed</div>
+          <div style={{ fontSize: '1.55rem', fontWeight: 700, lineHeight: 1.15, marginBottom: '0.3rem', color: '#3d6a92' }}>{metrics.confirmedCount}</div>
           <div style={{ fontSize: '0.82rem', color: 'var(--text-muted)' }}>{formatCurrency(metrics.confirmedAmount)}</div>
         </div>
 

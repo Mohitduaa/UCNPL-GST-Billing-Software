@@ -12,7 +12,7 @@ import { toast } from './Toast';
 import HelpButton from './HelpButton';
 
 const STATUS_COLORS = {
-  open: { bg: 'rgba(37, 99, 235, 0.14)', color: '#3b82f6' },
+  open: { bg: 'rgba(61, 106, 146, 0.14)', color: '#3d6a92' },
   'partly-received': { bg: 'rgba(245, 158, 11, 0.14)', color: '#f59e0b' },
   received: { bg: 'rgba(5, 150, 105, 0.14)', color: '#059669' },
   cancelled: { bg: 'rgba(100, 116, 139, 0.16)', color: '#94a3b8' },

@@ -2611,7 +2611,7 @@ export function splitPurchaseTax(tax, interstate) {
 }
 // v1.10.84 (#135) - Sales order lifecycle statuses and due tracking for Sales Orders module
 export const SALES_ORDER_STATUSES = [
-  { id: 'confirmed', label: 'Confirmed', color: '#2563eb', bg: '#dbeafe', dot: '#3b82f6' },
+  { id: 'confirmed', label: 'Confirmed', color: '#3d6a92', bg: 'rgba(61, 106, 146, 0.12)', dot: '#3d6a92' },
   { id: 'in-production', label: 'In Production', color: '#7c3aed', bg: '#ede9fe', dot: '#8b5cf6' },
   { id: 'dispatched', label: 'Dispatched', color: '#d97706', bg: '#fef3c7', dot: '#f59e0b' },
   { id: 'invoiced', label: 'Invoiced', color: '#059669', bg: '#d1fae5', dot: '#10b981' },
@@ -2650,8 +2650,8 @@ export function getDeliveryDueBadge(expectedDate) {
   return {
     text: `Due in ${diffDays} ${diffDays === 1 ? 'day' : 'days'}`,
     tone: 'info',
-    color: '#2563eb',
-    bg: '#eff6ff',
+    color: '#3d6a92',
+    bg: 'rgba(61, 106, 146, 0.12)',
     isOverdue: false,
     diffDays,
   };

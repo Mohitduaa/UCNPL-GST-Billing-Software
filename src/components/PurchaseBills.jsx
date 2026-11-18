@@ -2201,7 +2201,7 @@ export default function PurchaseBills() {
                       background: 'rgba(201, 100, 66, 0.05)',
                       border: '1px solid rgba(201, 100, 66, 0.22)',
                       fontSize: '0.78rem',
-                      color: 'var(--text, #1e293b)',
+                      color: 'var(--text, #141413)',
                       display: 'flex',
                       flexDirection: 'column',
                       gap: '0.3rem',

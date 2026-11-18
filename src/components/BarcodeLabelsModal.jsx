@@ -180,7 +180,7 @@ export default function BarcodeLabelsModal({ products = [], initialCounts = null
                         style={{
                           display: 'flex', alignItems: 'center', justifyContent: 'space-between',
                           padding: '0.4rem 0.6rem', borderBottom: '1px solid var(--border)',
-                          background: c > 0 ? 'rgba(37, 99, 235, 0.04)' : undefined
+                          background: c > 0 ? 'rgba(var(--primary-rgb), 0.06)' : undefined
                         }}
                       >
                         <div style={{ overflow: 'hidden', marginRight: '0.5rem' }}>

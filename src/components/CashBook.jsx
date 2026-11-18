@@ -448,8 +448,8 @@ export default function CashBook({ onOpenView }) {
               padding: '6px 12px',
               borderRadius: 6,
               border: '1px solid var(--border)',
-              background: '#ffffff',
-              color: '#0f172a',
+              background: 'var(--card-bg, #ffffff)',
+              color: 'var(--text, #141413)',
               fontWeight: 600,
               cursor: 'pointer',
             }}

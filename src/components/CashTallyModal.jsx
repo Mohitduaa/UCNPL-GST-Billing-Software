@@ -73,13 +73,6 @@ export default function CashTallyModal({ isOpen, onClose, systemCashInHand = 0, 
     <div
       className="modal-overlay"
       style={{
-        position: 'fixed',
-        inset: 0,
-        backgroundColor: 'rgba(15, 23, 42, 0.65)',
-        backdropFilter: 'blur(3px)',
-        display: 'flex',
-        alignItems: 'center',
-        justifyContent: 'center',
         zIndex: 99999,
         padding: '1rem',
       }}
@@ -88,13 +81,11 @@ export default function CashTallyModal({ isOpen, onClose, systemCashInHand = 0, 
       <div
         className="modal-content"
         style={{
-          background: '#ffffff',
-          borderRadius: 8,
           width: '100%',
           maxWidth: 580,
-          boxShadow: '0 20px 25px -5px rgba(0, 0, 0, 0.1), 0 8px 10px -6px rgba(0, 0, 0, 0.1)',
           display: 'flex',
           flexDirection: 'column',
+          padding: 0,
           overflow: 'hidden',
         }}
         onClick={(e) => e.stopPropagation()}
@@ -103,11 +94,11 @@ export default function CashTallyModal({ isOpen, onClose, systemCashInHand = 0, 
         <div
           style={{
             padding: '1.25rem 1.5rem',
-            borderBottom: '1px solid #e2e8f0',
+            borderBottom: '1px solid var(--line, rgba(20,20,19,0.1))',
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'space-between',
-            background: '#f8fafc',
+            background: 'var(--surface-2, #faf9f5)',
           }}
         >
           <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
@@ -115,8 +106,8 @@ export default function CashTallyModal({ isOpen, onClose, systemCashInHand = 0, 
               style={{
                 width: 36,
                 height: 36,
-                borderRadius: 6,
-                background: 'rgba(201, 100, 66, 0.12)',
+                borderRadius: 10,
+                background: 'rgba(var(--primary-rgb), 0.12)',
                 color: 'var(--primary, #c96442)',
                 display: 'flex',
                 alignItems: 'center',
@@ -126,10 +117,10 @@ export default function CashTallyModal({ isOpen, onClose, systemCashInHand = 0, 
               <Calculator size={20} strokeWidth={2} />
             </div>
             <div>
-              <h3 style={{ margin: 0, fontSize: '1.1rem', fontWeight: 700, color: '#0f172a' }}>
+              <h3 style={{ margin: 0, fontSize: '1.05rem', fontWeight: 700, color: 'var(--ink, #141413)' }}>
                 Daily Cash Drawer (Galla Tally)
               </h3>
-              <p style={{ margin: 0, fontSize: '0.8rem', color: '#64748b' }}>
+              <p style={{ margin: 0, fontSize: '0.8rem', color: 'var(--ink-2, #78716c)' }}>
                 Reconcile physical cash counted in drawer against system cash balance
               </p>
             </div>
@@ -139,7 +130,7 @@ export default function CashTallyModal({ isOpen, onClose, systemCashInHand = 0, 
             className="icon-btn"
             onClick={onClose}
             aria-label="Close"
-            style={{ border: 'none', background: 'transparent', cursor: 'pointer', color: '#64748b' }}
+            style={{ border: 'none', background: 'transparent', cursor: 'pointer', color: 'var(--ink-2, #78716c)' }}
           >
             <X size={20} />
           </button>
@@ -153,30 +144,31 @@ export default function CashTallyModal({ isOpen, onClose, systemCashInHand = 0, 
               display: 'grid',
               gridTemplateColumns: '1fr 1fr 1fr',
               gap: 12,
-              marginBottom: '1.5rem',
+              marginBottom: '1.25rem',
               padding: '1rem',
-              background: '#f1f5f9',
-              borderRadius: 6,
+              background: 'var(--surface-2, #faf9f5)',
+              border: '1px solid var(--line, rgba(20,20,19,0.08))',
+              borderRadius: 12,
             }}
           >
             <div>
-              <div style={{ fontSize: '0.75rem', fontWeight: 600, color: '#64748b', textTransform: 'uppercase' }}>
+              <div style={{ fontSize: '0.72rem', fontWeight: 600, color: 'var(--ink-2, #78716c)', textTransform: 'uppercase', letterSpacing: '0.04em' }}>
                 Physical Counted
               </div>
-              <div style={{ fontSize: '1.2rem', fontWeight: 700, color: '#0f172a', marginTop: 2 }}>
+              <div style={{ fontSize: '1.2rem', fontWeight: 700, color: 'var(--ink, #141413)', marginTop: 2 }}>
                 {formatCurrency(totalCounted)}
               </div>
             </div>
             <div>
-              <div style={{ fontSize: '0.75rem', fontWeight: 600, color: '#64748b', textTransform: 'uppercase' }}>
+              <div style={{ fontSize: '0.72rem', fontWeight: 600, color: 'var(--ink-2, #78716c)', textTransform: 'uppercase', letterSpacing: '0.04em' }}>
                 System Cash in Hand
               </div>
-              <div style={{ fontSize: '1.2rem', fontWeight: 700, color: '#0f172a', marginTop: 2 }}>
+              <div style={{ fontSize: '1.2rem', fontWeight: 700, color: 'var(--ink, #141413)', marginTop: 2 }}>
                 {formatCurrency(systemCashInHand)}
               </div>
             </div>
             <div>
-              <div style={{ fontSize: '0.75rem', fontWeight: 600, color: '#64748b', textTransform: 'uppercase' }}>
+              <div style={{ fontSize: '0.72rem', fontWeight: 600, color: 'var(--ink-2, #78716c)', textTransform: 'uppercase', letterSpacing: '0.04em' }}>
                 Difference
               </div>
               <div
@@ -184,7 +176,7 @@ export default function CashTallyModal({ isOpen, onClose, systemCashInHand = 0, 
                   fontSize: '1.2rem',
                   fontWeight: 700,
                   marginTop: 2,
-                  color: isMatch ? '#059669' : isShortage ? '#dc2626' : '#d97706',
+                  color: isMatch ? '#10b981' : isShortage ? '#ef4444' : '#f59e0b',
                   display: 'flex',
                   alignItems: 'center',
                   gap: 4,
@@ -216,17 +208,17 @@ export default function CashTallyModal({ isOpen, onClose, systemCashInHand = 0, 
                     display: 'flex',
                     alignItems: 'center',
                     justifyContent: 'space-between',
-                    padding: '0.5rem 0.75rem',
-                    borderRadius: 6,
-                    border: '1px solid #e2e8f0',
-                    background: '#ffffff',
+                    padding: '0.55rem 0.85rem',
+                    borderRadius: 10,
+                    border: '1px solid var(--line, rgba(20,20,19,0.08))',
+                    background: 'var(--surface, #ffffff)',
                   }}
                 >
-                  <div style={{ width: 140, fontWeight: 600, fontSize: '0.9rem', color: '#1e293b' }}>
+                  <div style={{ width: 140, fontWeight: 600, fontSize: '0.88rem', color: 'var(--ink, #141413)' }}>
                     {d.label}
                   </div>
                   <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                    <span style={{ fontSize: '0.85rem', color: '#64748b' }}>×</span>
+                    <span style={{ fontSize: '0.85rem', color: 'var(--ink-2, #78716c)' }}>×</span>
                     <input
                       type="text"
                       inputMode="numeric"
@@ -236,10 +228,12 @@ export default function CashTallyModal({ isOpen, onClose, systemCashInHand = 0, 
                       style={{
                         width: 80,
                         padding: '0.4rem 0.6rem',
-                        fontSize: '0.95rem',
+                        fontSize: '0.92rem',
                         textAlign: 'right',
-                        border: '1px solid #cbd5e1',
-                        borderRadius: 4,
+                        border: '1px solid var(--line, rgba(20,20,19,0.15))',
+                        borderRadius: 8,
+                        background: 'var(--surface-2, #faf9f5)',
+                        color: 'var(--ink, #141413)',
                         fontWeight: 600,
                       }}
                     />
@@ -249,8 +243,8 @@ export default function CashTallyModal({ isOpen, onClose, systemCashInHand = 0, 
                       width: 120,
                       textAlign: 'right',
                       fontWeight: 700,
-                      fontSize: '0.95rem',
-                      color: subtotal > 0 ? '#0f172a' : '#94a3b8',
+                      fontSize: '0.92rem',
+                      color: subtotal > 0 ? 'var(--ink, #141413)' : 'var(--ink-2, #a8a29e)',
                     }}
                   >
                     = {formatCurrency(subtotal)}
@@ -265,17 +259,17 @@ export default function CashTallyModal({ isOpen, onClose, systemCashInHand = 0, 
                 display: 'flex',
                 alignItems: 'center',
                 justifyContent: 'space-between',
-                padding: '0.5rem 0.75rem',
-                borderRadius: 6,
-                border: '1px solid #e2e8f0',
-                background: '#ffffff',
+                padding: '0.55rem 0.85rem',
+                borderRadius: 10,
+                border: '1px solid var(--line, rgba(20,20,19,0.08))',
+                background: 'var(--surface, #ffffff)',
               }}
             >
-              <div style={{ width: 140, fontWeight: 600, fontSize: '0.9rem', color: '#1e293b' }}>
+              <div style={{ width: 140, fontWeight: 600, fontSize: '0.88rem', color: 'var(--ink, #141413)' }}>
                 Loose Coins Total
               </div>
               <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                <span style={{ fontSize: '0.85rem', color: '#64748b' }}>₹</span>
+                <span style={{ fontSize: '0.85rem', color: 'var(--ink-2, #78716c)' }}>₹</span>
                 <input
                   type="text"
                   inputMode="numeric"
@@ -285,10 +279,12 @@ export default function CashTallyModal({ isOpen, onClose, systemCashInHand = 0, 
                   style={{
                     width: 80,
                     padding: '0.4rem 0.6rem',
-                    fontSize: '0.95rem',
+                    fontSize: '0.92rem',
                     textAlign: 'right',
-                    border: '1px solid #cbd5e1',
-                    borderRadius: 4,
+                    border: '1px solid var(--line, rgba(20,20,19,0.15))',
+                    borderRadius: 8,
+                    background: 'var(--surface-2, #faf9f5)',
+                    color: 'var(--ink, #141413)',
                     fontWeight: 600,
                   }}
                 />
@@ -298,8 +294,8 @@ export default function CashTallyModal({ isOpen, onClose, systemCashInHand = 0, 
                   width: 120,
                   textAlign: 'right',
                   fontWeight: 700,
-                  fontSize: '0.95rem',
-                  color: Number(coins) > 0 ? '#0f172a' : '#94a3b8',
+                  fontSize: '0.92rem',
+                  color: Number(coins) > 0 ? 'var(--ink, #141413)' : 'var(--ink-2, #a8a29e)',
                 }}
               >
                 = {formatCurrency(Number(coins) || 0)}
@@ -309,7 +305,7 @@ export default function CashTallyModal({ isOpen, onClose, systemCashInHand = 0, 
 
           {/* Remarks / Closing Note */}
           <div style={{ marginTop: '1.25rem' }}>
-            <label style={{ display: 'block', fontSize: '0.8rem', fontWeight: 600, color: '#475569', marginBottom: 4 }}>
+            <label style={{ display: 'block', fontSize: '0.8rem', fontWeight: 600, color: 'var(--ink, #141413)', marginBottom: 6 }}>
               Closing Remarks / Cashier Note
             </label>
             <input
@@ -319,10 +315,12 @@ export default function CashTallyModal({ isOpen, onClose, systemCashInHand = 0, 
               onChange={(e) => setNotes(e.target.value)}
               style={{
                 width: '100%',
-                padding: '0.5rem 0.75rem',
-                border: '1px solid #cbd5e1',
-                borderRadius: 4,
-                fontSize: '0.85rem',
+                padding: '0.55rem 0.85rem',
+                border: '1px solid var(--line, rgba(20,20,19,0.15))',
+                borderRadius: 8,
+                background: 'var(--surface-2, #faf9f5)',
+                color: 'var(--ink, #141413)',
+                fontSize: '0.86rem',
               }}
             />
           </div>
@@ -332,11 +330,11 @@ export default function CashTallyModal({ isOpen, onClose, systemCashInHand = 0, 
         <div
           style={{
             padding: '1rem 1.5rem',
-            borderTop: '1px solid #e2e8f0',
+            borderTop: '1px solid var(--line, rgba(20,20,19,0.1))',
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'space-between',
-            background: '#f8fafc',
+            background: 'var(--surface-2, #faf9f5)',
           }}
         >
           <button

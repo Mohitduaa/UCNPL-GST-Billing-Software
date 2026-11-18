@@ -25,7 +25,7 @@ function getAccentRGB() {
       }
     }
   } catch { /* ignore — fall through to default */ }
-  return [30, 64, 175];
+  return [201, 100, 66];
 }
 import ClientModal from './ClientModal';
 import CsvListImport from './CsvListImport';

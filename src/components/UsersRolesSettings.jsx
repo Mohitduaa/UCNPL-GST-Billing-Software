@@ -115,7 +115,7 @@ export default function UsersRolesSettings() {
     if (lanStatus.lanEnabled && lanStatus.localIps?.length > 0) {
       const primaryIp = lanStatus.localIps[0];
       const lanUrl = `http://${primaryIp}:${lanStatus.port}`;
-      QRCode.toDataURL(lanUrl, { width: 170, margin: 1, color: { dark: '#0f172a', light: '#ffffff' } })
+      QRCode.toDataURL(lanUrl, { width: 170, margin: 1, color: { dark: '#141413', light: '#ffffff' } })
         .then(url => setQrCodeDataUrl(url))
         .catch(() => setQrCodeDataUrl(''));
     } else {
@@ -448,8 +448,8 @@ export default function UsersRolesSettings() {
               justifyContent: 'space-between',
               padding: '1rem 1.25rem',
               borderRadius: '12px',
-              background: multiUserToggle ? 'rgba(37, 99, 235, 0.1)' : 'rgba(255, 255, 255, 0.03)',
-              border: `1px solid ${multiUserToggle ? 'rgba(37, 99, 235, 0.3)' : 'var(--border)'}`,
+              background: multiUserToggle ? 'rgba(var(--primary-rgb), 0.08)' : 'rgba(255, 255, 255, 0.03)',
+              border: `1px solid ${multiUserToggle ? 'rgba(var(--primary-rgb), 0.28)' : 'var(--border)'}`,
               marginBottom: '1.25rem',
             }}
           >
@@ -530,8 +530,8 @@ export default function UsersRolesSettings() {
                               width: 32,
                               height: 32,
                               borderRadius: '50%',
-                              background: u.role === 'admin' ? 'rgba(59, 130, 246, 0.2)' : 'rgba(16, 185, 129, 0.2)',
-                              color: u.role === 'admin' ? '#60a5fa' : '#34d399',
+                              background: u.role === 'admin' ? 'rgba(var(--primary-rgb), 0.15)' : 'rgba(16, 185, 129, 0.15)',
+                              color: u.role === 'admin' ? 'var(--primary, #c96442)' : '#10b981',
                               display: 'flex',
                               alignItems: 'center',
                               justifyContent: 'center',
@@ -555,8 +555,8 @@ export default function UsersRolesSettings() {
                             fontSize: '0.75rem',
                             fontWeight: 600,
                             textTransform: 'capitalize',
-                            background: u.role === 'admin' ? 'rgba(59, 130, 246, 0.15)' : 'rgba(255, 255, 255, 0.08)',
-                            color: u.role === 'admin' ? '#60a5fa' : 'var(--text)',
+                            background: u.role === 'admin' ? 'rgba(var(--primary-rgb), 0.12)' : 'rgba(255, 255, 255, 0.08)',
+                            color: u.role === 'admin' ? 'var(--primary, #c96442)' : 'var(--text)',
                           }}
                         >
                           {roleObj?.name || u.role}
@@ -797,8 +797,8 @@ export default function UsersRolesSettings() {
                       fontSize: '0.85rem',
                       fontWeight: 600,
                       border: `1px solid ${isSelected ? 'var(--primary, #c96442)' : 'var(--border)'}`,
-                      background: isSelected ? 'rgba(37, 99, 235, 0.15)' : 'rgba(255, 255, 255, 0.04)',
-                      color: isSelected ? '#38bdf8' : 'var(--text)',
+                      background: isSelected ? 'rgba(var(--primary-rgb), 0.12)' : 'rgba(255, 255, 255, 0.04)',
+                      color: isSelected ? 'var(--primary, #c96442)' : 'var(--text)',
                       cursor: 'pointer',
                     }}
                   >
@@ -881,7 +881,7 @@ export default function UsersRolesSettings() {
                         border: '1px solid var(--border)',
                       }}
                     >
-                      <h4 style={{ margin: '0 0 0.75rem', fontSize: '0.92rem', fontWeight: 600, color: '#38bdf8' }}>
+                      <h4 style={{ margin: '0 0 0.75rem', fontSize: '0.92rem', fontWeight: 600, color: 'var(--ink, #141413)' }}>
                         {cat}
                       </h4>
                       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(260px, 1fr))', gap: '0.65rem' }}>
@@ -1022,7 +1022,7 @@ export default function UsersRolesSettings() {
                       fontFamily: 'monospace',
                     }}
                   >
-                    <span style={{ color: '#38bdf8' }}>{primaryLanUrl}</span>
+                    <span style={{ color: 'var(--primary, #c96442)', fontWeight: 600 }}>{primaryLanUrl}</span>
                     <button
                       type="button"
                       onClick={copyLanUrl}
@@ -1064,9 +1064,9 @@ export default function UsersRolesSettings() {
                     fontFamily: 'monospace',
                     padding: '0.75rem 1.25rem',
                     borderRadius: '12px',
-                    background: 'rgba(59, 130, 246, 0.1)',
-                    border: '1px solid rgba(59, 130, 246, 0.3)',
-                    color: '#60a5fa',
+                    background: 'rgba(var(--primary-rgb), 0.08)',
+                    border: '1.5px solid rgba(var(--primary-rgb), 0.28)',
+                    color: 'var(--primary, #c96442)',
                     marginBottom: '1rem',
                   }}
                 >

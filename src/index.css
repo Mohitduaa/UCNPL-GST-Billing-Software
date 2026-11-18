@@ -479,7 +479,7 @@ body {
   background: transparent; border: 1px solid transparent; color: rgba(255,255,255,0.6);
 }
 .sidebar-autohide-toggle:hover { background: rgba(255,255,255,0.08); color: #fff; }
-.sidebar-autohide-toggle.on { background: rgba(37, 99, 235, 0.18); border-color: rgba(37, 99, 235, 0.45); color: #93c5fd; }
+.sidebar-autohide-toggle.on { background: rgba(var(--primary-rgb), 0.18); border-color: rgba(var(--primary-rgb), 0.45); color: var(--primary); }
 .sidebar-autohide-toggle:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
 
 /* Support & About stands out in the sidebar: a rose pill, solid when open. */
@@ -860,7 +860,7 @@ html:not([data-theme="dark"]) .sidebar-free { color: #16a34a; }
   justify-content: center;
   transition: background 0.15s, color 0.15s;
 }
-.profile-switcher-edit:hover { background: rgba(255,255,255,0.12); color: #60a5fa; }
+.profile-switcher-edit:hover { background: rgba(255,255,255,0.12); color: var(--primary); }
 .profile-switcher-btn {
   display: flex;
   align-items: center;
@@ -889,30 +889,30 @@ html:not([data-theme="dark"]) .sidebar-free { color: #16a34a; }
   top: calc(100% + 4px);
   left: 0;
   right: 0;
-  background: #1e293b;
-  border: 1px solid rgba(255,255,255,0.12);
-  border-radius: 8px;
+  background: var(--surface, #ffffff);
+  border: 1px solid var(--line, rgba(20, 20, 19, 0.12));
+  border-radius: 12px;
   overflow: hidden;
   z-index: 200;
-  box-shadow: 0 8px 24px rgba(0,0,0,0.4);
+  box-shadow: 0 12px 32px rgba(20, 20, 19, 0.18);
 }
 .profile-switcher-item {
   display: block;
   width: 100%;
   background: none;
   border: none;
-  padding: 0.5rem 0.75rem;
-  color: #cbd5e1;
-  font-size: 0.8rem;
+  padding: 0.55rem 0.85rem;
+  color: var(--ink, #141413);
+  font-size: 0.82rem;
   text-align: left;
   cursor: pointer;
   transition: background 0.1s;
 }
-.profile-switcher-item:hover { background: rgba(255,255,255,0.08); }
-.profile-switcher-item.active { color: #60a5fa; font-weight: 600; }
+.profile-switcher-item:hover { background: rgba(var(--primary-rgb), 0.08); }
+.profile-switcher-item.active { color: var(--primary); font-weight: 600; background: rgba(var(--primary-rgb), 0.1); }
 .profile-switcher-manage {
-  border-top: 1px solid rgba(255,255,255,0.08);
-  color: #64748b;
+  border-top: 1px solid var(--line, rgba(20, 20, 19, 0.08));
+  color: var(--ink-2, #64748b);
   font-size: 0.75rem;
 }
 
@@ -1017,7 +1017,7 @@ html:not([data-theme="dark"]) .sidebar-free { color: #16a34a; }
    `oklab` slightly differently; the fallback ensures the gradient
    still reads correctly. */
 [data-theme="dark"] .page-header {
-  background: linear-gradient(135deg, rgba(59, 130, 246, 0.14), var(--card-bg));
+  background: linear-gradient(135deg, rgba(var(--primary-rgb), 0.14), var(--card-bg));
 }
 /* v1.10.77 (#84) - compact header (Dashboard): a plain title row. */
 .page-header.page-header-compact,
@@ -1193,7 +1193,7 @@ textarea.form-input { resize: vertical; min-height: 60px; }
   background: var(--primary-light);
   color: var(--primary);
 }
-.icon-btn-blue:hover { background: rgba(37, 99, 235, 0.18); box-shadow: 0 2px 6px rgba(37,99,235,0.15); }
+.icon-btn-blue:hover { background: rgba(var(--primary-rgb), 0.18); box-shadow: 0 2px 6px rgba(var(--primary-rgb), 0.15); }
 
 .icon-btn-red {
   background: var(--danger-light);
@@ -1432,7 +1432,7 @@ textarea.form-input { resize: vertical; min-height: 60px; }
   border-radius: 999px;
   vertical-align: middle;
 }
-[data-theme="dark"] .currency-chip { background: rgba(59,130,246,0.18); color: #93c5fd; }
+[data-theme="dark"] .currency-chip { background: rgba(var(--primary-rgb), 0.18); color: var(--primary); }
 
 .table-actions {
   display: flex;
@@ -1624,23 +1624,29 @@ textarea.form-input { resize: vertical; min-height: 60px; }
 .modal-overlay {
   position: fixed;
   inset: 0;
-  background: rgba(0,0,0,0.4);
+  background: rgba(20, 20, 19, 0.48);
   display: flex;
   align-items: center;
   justify-content: center;
   z-index: 1000;
-  backdrop-filter: blur(4px);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  animation: confirmOverlayFade 0.18s cubic-bezier(0.16, 1, 0.3, 1);
 }
 
 .modal-content {
-  background: white;
-  border-radius: 12px;
-  padding: 2rem;
+  background: var(--surface, #ffffff);
+  color: var(--ink, #141413);
+  border: 1px solid var(--line, rgba(20, 20, 19, 0.12));
+  border-radius: 18px;
+  padding: 1.75rem;
   max-width: 560px;
   width: 90%;
   max-height: 85vh;
   overflow-y: auto;
-  box-shadow: 0 20px 60px rgba(0,0,0,0.2);
+  box-shadow: 0 24px 55px -12px rgba(20, 20, 19, 0.22);
+  font-family: var(--font-sans, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif);
+  animation: confirmCardPop 0.22s cubic-bezier(0.16, 1, 0.3, 1);
 }
 
 /* Payment History */
@@ -3399,13 +3405,13 @@ kbd {
 /* v1.10.83 - a white chip with pale text was unreadable in dark mode (Business type, Region). */
 /* v1.10.83 - hovering the picked chip turned its text blue on blue (invisible). */
 .type-chip-active:hover { color: white; }
-[data-theme="dark"] .type-chip:not(.type-chip-active) { background: #1e293b; border-color: #334155; color: #e2e8f0; }
+[data-theme="dark"] .type-chip:not(.type-chip-active) { background: var(--surface-2, #262624); border-color: var(--line, rgba(255, 255, 255, 0.1)); color: var(--ink-2, #e2e8f0); }
 
 .type-chip-active {
   background: var(--primary);
   color: white;
   border-color: var(--primary);
-  box-shadow: 0 2px 8px rgba(37, 99, 235, 0.25);
+  box-shadow: 0 2px 8px rgba(var(--primary-rgb), 0.25);
 }
 
 .type-desc {
@@ -3572,7 +3578,7 @@ kbd {
   border-radius: 8px;
   min-height: 60px;
 }
-[data-theme="dark"] .logo-preview-box { background: #1e293b; }
+[data-theme="dark"] .logo-preview-box { background: var(--surface-2, #262624); }
 .logo-size-control {
   display: flex;
   flex-direction: column;
@@ -3615,7 +3621,7 @@ kbd {
   text-align: center;
 }
 .upload-change-btn:hover { background: #f1f5f9; border-color: var(--primary); }
-[data-theme="dark"] .upload-change-btn:hover { background: #1e293b; }
+[data-theme="dark"] .upload-change-btn:hover { background: var(--surface-2, #262624); }
 
 /* ========= Terms Templates ========= */
 .template-editor {
@@ -3725,7 +3731,7 @@ kbd {
 }
 .status-select:hover { transform: translateY(-1px); }
 .status-select:focus-visible {
-  box-shadow: 0 0 0 3px rgba(59,130,246,0.25);
+  box-shadow: 0 0 0 3px rgba(var(--primary-rgb), 0.25);
 }
 
 /* ========= Stats Grid 4-col ========= */
