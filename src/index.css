@@ -3068,62 +3068,128 @@ kbd {
   color: #0f172a;
 }
 
-/* ========= Toast ========= */
+/* ========= Toast (Linear / Terracotta Luxury Style) ========= */
 .toast-container {
   position: fixed;
   top: 1.25rem;
   right: 1.25rem;
-  z-index: 9999;
+  z-index: 100050;
   display: flex;
   flex-direction: column;
-  gap: 0.5rem;
+  gap: 0.65rem;
   pointer-events: none;
+  max-width: 440px;
+}
+
+@media (max-width: 480px) {
+  .toast-container {
+    top: 0.75rem;
+    right: 0.75rem;
+    left: 0.75rem;
+    max-width: none;
+  }
 }
 
 .toast-item {
   display: flex;
   align-items: center;
-  gap: 0.75rem;
-  padding: 0.85rem 1.25rem;
-  border-radius: 10px;
-  box-shadow: 0 8px 24px rgba(0,0,0,0.12);
-  font-size: 0.875rem;
-  font-weight: 500;
+  gap: 0.85rem;
+  padding: 0.75rem 0.95rem;
+  background: var(--surface, #ffffff);
+  border: 1px solid var(--line, #dad9d4);
+  border-radius: 14px;
+  box-shadow: 0 14px 34px -6px rgba(20, 20, 19, 0.16), 0 2px 6px -1px rgba(20, 20, 19, 0.08);
+  color: var(--ink, #141413);
+  font-family: var(--font-sans);
   pointer-events: auto;
-  animation: toast-slide 0.3s ease;
-  max-width: 380px;
+  animation: toastSlide 0.22s cubic-bezier(0.16, 1, 0.3, 1);
+  transition: all 0.2s ease;
 }
 
-.toast-message { flex: 1; }
-
-.toast-close {
-  background: none;
-  border: none;
-  cursor: pointer;
-  opacity: 0.5;
-  padding: 2px;
+.toast-badge {
+  width: 32px;
+  height: 32px;
+  border-radius: 9px;
+  flex-shrink: 0;
   display: flex;
-  color: inherit;
+  align-items: center;
+  justify-content: center;
 }
 
-.toast-close:hover { opacity: 1; }
+.toast-content {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+}
 
-/* v1.10.83 - "Report" / "How to fix" on an error toast. Inherits the toast's
-   text colour, so it reads on every toast type in light and dark mode. */
+.toast-message {
+  font-size: 0.88rem;
+  font-weight: 600;
+  line-height: 1.45;
+  color: var(--ink, #141413);
+  word-break: break-word;
+}
+
+.toast-actions {
+  display: flex;
+  gap: 0.45rem;
+  align-items: center;
+  margin-top: 0.15rem;
+}
+
 .toast-action {
-  background: none;
-  border: 1px solid currentColor;
-  border-radius: 6px;
-  padding: 0.15rem 0.5rem;
-  font: inherit;
+  background: var(--surface-2, #f5f4ee);
+  border: 1px solid var(--line, #dad9d4);
+  border-radius: 7px;
+  padding: 0.25rem 0.65rem;
+  font-family: var(--font-sans);
   font-size: 0.78rem;
   font-weight: 600;
-  color: inherit;
+  color: var(--ink, #141413);
   cursor: pointer;
   white-space: nowrap;
   text-decoration: none;
+  transition: all 0.15s ease;
 }
-.toast-action:hover { background: rgba(0,0,0,0.06); }
+
+.toast-action:hover {
+  background: var(--surface-hover, #ede9de);
+  border-color: var(--line-strong, #b4b2a7);
+}
+
+.toast-close {
+  width: 24px;
+  height: 24px;
+  border-radius: 6px;
+  border: none;
+  background: transparent;
+  color: var(--ink-3, #6e6d68);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: all 0.15s ease;
+  padding: 0;
+}
+
+.toast-close:hover {
+  background: var(--surface-hover, #ede9de);
+  color: var(--ink, #141413);
+}
+
+@keyframes toastSlide {
+  0% {
+    opacity: 0;
+    transform: translateX(24px) scale(0.96);
+  }
+  100% {
+    opacity: 1;
+    transform: translateX(0) scale(1);
+  }
+}
 
 /* v1.10.83 - the "This screen ran into a problem" panel (ErrorBoundary.jsx). */
 .problem-panel {

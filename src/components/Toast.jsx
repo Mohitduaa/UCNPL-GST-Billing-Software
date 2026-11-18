@@ -1,20 +1,33 @@
 import React, { useState, useEffect, useCallback } from 'react';
-import { CheckCircle, XCircle, AlertTriangle, Info, X } from 'lucide-react';
+import { CheckCircle2, AlertCircle, AlertTriangle, Info, X } from 'lucide-react';
 import { lastProblemWithin, openReport } from '../utils/problemLog';
 import { knownProblemFor } from '../utils/errorReport';
 
-const ICONS = {
-  success: CheckCircle,
-  error: XCircle,
-  warning: AlertTriangle,
-  info: Info
-};
+// v1.10.84 — Upgraded Toast notifications to professional luxury design language.
+// Replaced generic pastel alert boxes and thick left border with crisp floating
+// cards, 32px squircle status badges, and ink typography matching the Terracotta theme.
 
-const COLORS = {
-  success: { bg: '#ecfdf5', border: '#a7f3d0', text: '#065f46', icon: '#10b981' },
-  error: { bg: '#fef2f2', border: '#fecaca', text: '#991b1b', icon: '#ef4444' },
-  warning: { bg: '#fffbeb', border: '#fde68a', text: '#92400e', icon: '#f59e0b' },
-  info: { bg: '#eff6ff', border: '#bfdbfe', text: '#1e40af', icon: '#3b82f6' }
+const TOAST_CONFIG = {
+  success: {
+    icon: CheckCircle2,
+    badgeBg: 'rgba(63, 125, 84, 0.12)',
+    badgeColor: 'var(--success, #3f7d54)',
+  },
+  error: {
+    icon: AlertCircle,
+    badgeBg: 'rgba(179, 69, 58, 0.12)',
+    badgeColor: 'var(--danger, #b3453a)',
+  },
+  warning: {
+    icon: AlertTriangle,
+    badgeBg: 'rgba(217, 119, 6, 0.12)',
+    badgeColor: '#b45309',
+  },
+  info: {
+    icon: Info,
+    badgeBg: 'rgba(var(--primary-rgb, 201, 100, 66), 0.12)',
+    badgeColor: 'var(--primary, #c96442)',
+  }
 };
 
 let toastId = 0;
@@ -72,21 +85,40 @@ export default function ToastContainer() {
   return (
     <div className="toast-container">
       {toasts.map(t => {
-        const Icon = ICONS[t.type] || ICONS.info;
-        const color = COLORS[t.type] || COLORS.info;
+        const cfg = TOAST_CONFIG[t.type] || TOAST_CONFIG.info;
+        const Icon = cfg.icon;
         return (
-          <div key={t.id} className="toast-item" style={{
-            background: color.bg,
-            borderLeft: `4px solid ${color.icon}`,
-            color: color.text
-          }}>
-            <Icon size={18} style={{ color: color.icon, flexShrink: 0 }} />
-            <span className="toast-message">{t.message}</span>
-            {t.actions?.map((a) => (a.href
-              ? <a key={a.label} className="toast-action" href={a.href} target="_blank" rel="noopener noreferrer">{a.label}</a>
-              : <button key={a.label} type="button" className="toast-action" onClick={a.onClick}>{a.label}</button>))}
-            <button className="toast-close" onClick={() => dismiss(t.id)}>
-              <X size={14} />
+          <div
+            key={t.id}
+            className={`toast-item toast-item-${t.type || 'info'}`}
+            role="status"
+            aria-live="polite"
+          >
+            <div
+              className="toast-badge"
+              style={{
+                background: cfg.badgeBg,
+                color: cfg.badgeColor,
+              }}
+            >
+              <Icon size={17} strokeWidth={2.4} />
+            </div>
+            <div className="toast-content">
+              <span className="toast-message">{t.message}</span>
+              {t.actions && t.actions.length > 0 && (
+                <div className="toast-actions">
+                  {t.actions.map((a) => (a.href
+                    ? <a key={a.label} className="toast-action" href={a.href} target="_blank" rel="noopener noreferrer">{a.label}</a>
+                    : <button key={a.label} type="button" className="toast-action" onClick={a.onClick}>{a.label}</button>))}
+                </div>
+              )}
+            </div>
+            <button
+              className="toast-close"
+              onClick={() => dismiss(t.id)}
+              aria-label="Dismiss notification"
+            >
+              <X size={15} />
             </button>
           </div>
         );
