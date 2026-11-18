@@ -2,7 +2,7 @@ import React, { useState, useEffect, useMemo } from 'react';
 import QRCode from 'qrcode';
 import SignatureImages from './SignatureImages';
 import DOMPurify from 'dompurify';
-import { numberToWords, printedSubtotal, formatCurrency, INVOICE_TYPES, getCountryConfig, CURRENCY_NAMES, formatExchangeRateLine, getAccountById, getPaperSize, resolveLineDiscount, htmlHasText, splitNumberedTerms, invoiceOptionOn, DEFAULT_DECLARATION, filledOrderDetails, formatShortDate, isModuleEnabled, getStateCode, COUNTRIES, formatWarrantyLabel, calculateWarrantyExpiry } from '../utils';
+import { numberToWords, printedSubtotal, formatCurrency, INVOICE_TYPES, getCountryConfig, CURRENCY_NAMES, formatExchangeRateLine, getAccountById, getPaperSize, resolveLineDiscount, htmlHasText, splitNumberedTerms, invoiceOptionOn, DEFAULT_DECLARATION, filledOrderDetails, formatShortDate, isModuleEnabled, getStateCode, COUNTRIES, formatWarrantyLabel, calculateWarrantyExpiry, cleanThermalText } from '../utils';
 import { getEnabledModules } from '../store';
 import { getPrintSettings, getLabel, formatCurrencyEx, formatDate } from '../utils/printSettings';
 import InvoiceGridLayout, { HsnSummaryTable } from './InvoiceGridLayout';
@@ -617,8 +617,8 @@ const InvoicePreview = React.forwardRef(({ profile: profileProp, client, details
     // Section padding pulls from spacing preference
     const secPad = lineSpacing === 'compact' ? '3px 4px'
                  : lineSpacing === 'comfortable' ? '8px 4px' : '5px 4px';
-    // Helper: apply ALL CAPS transformation if flag is on
-    const cap = (s) => allCaps ? String(s || '').toUpperCase() : String(s || '');
+    // Helper: apply ALL CAPS transformation and strip 4-byte emojis that crash legacy thermal printer buffers
+    const cap = (s) => cleanThermalText(allCaps ? String(s || '').toUpperCase() : String(s || ''));
     // Consistent divider styling (dashed lines don't print well; solid does)
     const dashLine = { borderBottom: '1px solid #000', borderTop: 'none' };
     // Root style — EVERY visual attribute set here so nothing accidentally

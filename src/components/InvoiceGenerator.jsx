@@ -5,7 +5,7 @@ import { calculateBillMargin } from '../utils/profitability';
 import { jsPDF } from 'jspdf';
 import html2canvas from 'html2canvas';
 import { saveBill, deleteBill, applyStockChanges, getNextInvoiceNumber, typedNumberInSeries, raiseInvoiceCounter, getTermsTemplates, getAllClients, saveClient, getProfile, getAllProducts, getInvoiceDisplayOptions, saveInvoiceDisplayOptions, getAllProfiles, getRegionMode, saveRecurring, getAllRecurring, getAllBills, getEnabledModules, getBusinessType } from '../store';
-import { clientPaperPrefs, clientPaperOptions, INVOICE_TYPES, isModuleEnabled, businessKeyOf, GST_DOC_NUMBER, COUNTRIES, deliveryChargeLine, stockEffect, appliedStock, stockDelta, generateEWayBillJSON, formatCurrency, getCountryConfig, getStatesForCountry, getAllUnits, addCustomUnit, removeCustomUnit, getCountriesForRegion, TDS_SECTIONS, TCS_SECTIONS, REMOVED_TCS_SECTIONS, TERMS_PRESETS, getActiveAccounts, getDefaultAccount, getAccountById, getDefaultUnitForMode, filterUnitsByMode, PAPER_SIZES, getPaperSize, computeInvoiceTotals, clientYearToDate, htmlHasText, ORDER_DETAIL_FIELDS, customFieldsOf, invoiceOptionOn, DEFAULT_DECLARATION, decodeGstin, safePageBoundaries, localToday, toLocalIsoDate, parseLocalDate, paymentStatusFor, getStateCode, calculateWarrantyExpiry, formatShortDate } from '../utils';
+import { clientPaperPrefs, clientPaperOptions, INVOICE_TYPES, isModuleEnabled, businessKeyOf, GST_DOC_NUMBER, COUNTRIES, deliveryChargeLine, stockEffect, appliedStock, stockDelta, generateEWayBillJSON, formatCurrency, getCountryConfig, getStatesForCountry, getAllUnits, addCustomUnit, removeCustomUnit, getCountriesForRegion, TDS_SECTIONS, TCS_SECTIONS, REMOVED_TCS_SECTIONS, TERMS_PRESETS, getActiveAccounts, getDefaultAccount, getAccountById, getDefaultUnitForMode, filterUnitsByMode, PAPER_SIZES, getPaperSize, computeInvoiceTotals, clientYearToDate, htmlHasText, ORDER_DETAIL_FIELDS, customFieldsOf, invoiceOptionOn, DEFAULT_DECLARATION, decodeGstin, safePageBoundaries, localToday, toLocalIsoDate, parseLocalDate, paymentStatusFor, getStateCode, calculateWarrantyExpiry, formatShortDate, getFinancialYearLabel } from '../utils';
 import { getPrintSettings, savePrintSettings } from '../utils/printSettings';
 import { openWhatsAppShare, invoiceShareMessage } from '../utils/share';
 import { confirmAction, promptAction } from './ConfirmModal';
@@ -1586,7 +1586,7 @@ export default function InvoiceGenerator({ onBack, profile: profileProp, editing
         const overridePrefix = rawOverride && rawOverride.trim();
         const prefix = overridePrefix || INVOICE_TYPES[invoiceType]?.prefix || 'INV';
         const seq = ++peekSeq.current;
-        getNextInvoiceNumber(prefix, { peek: true, explicitPrefix: !!overridePrefix, invoiceType, businessKey: businessKeyOf(profile) })
+        getNextInvoiceNumber(prefix, { peek: true, explicitPrefix: !!overridePrefix, invoiceType, businessKey: businessKeyOf(profile), invoiceDate: details.invoiceDate || localToday() })
           .then(num => {
             if (seq !== peekSeq.current) return;
             peekedNumber.current = num;
@@ -1698,7 +1698,7 @@ export default function InvoiceGenerator({ onBack, profile: profileProp, editing
       const overridePrefix = rawOverride && rawOverride.trim();
       const prefix = overridePrefix || INVOICE_TYPES[invoiceType]?.prefix || 'INV';
       const seq = ++peekSeq.current;
-      getNextInvoiceNumber(prefix, { peek: true, explicitPrefix: !!overridePrefix, invoiceType, businessKey: businessKeyOf(profile) })
+      getNextInvoiceNumber(prefix, { peek: true, explicitPrefix: !!overridePrefix, invoiceType, businessKey: businessKeyOf(profile), invoiceDate: details.invoiceDate || localToday() })
         .then(num => {
           if (seq !== peekSeq.current) return;
           peekedNumber.current = num;
@@ -1726,7 +1726,7 @@ export default function InvoiceGenerator({ onBack, profile: profileProp, editing
     const overridePrefix = rawOverride && rawOverride.trim();
     const prefix = overridePrefix || INVOICE_TYPES[invoiceType]?.prefix || 'INV';
     const seq = ++peekSeq.current;
-    getNextInvoiceNumber(prefix, { peek: true, explicitPrefix: !!overridePrefix, invoiceType, businessKey: bizKey })
+    getNextInvoiceNumber(prefix, { peek: true, explicitPrefix: !!overridePrefix, invoiceType, businessKey: bizKey, invoiceDate: details.invoiceDate || localToday() })
       .then((num) => {
         if (seq !== peekSeq.current || numberReserved.current) return;
         setDetails((prev) => (prev.invoiceNumber && prev.invoiceNumber !== peekedNumber.current ? prev : { ...prev, invoiceNumber: num }));
@@ -1735,6 +1735,28 @@ export default function InvoiceGenerator({ onBack, profile: profileProp, editing
       .catch(() => {});
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [bizKey]);
+
+  // Re-peek invoice number if invoiceDate changes financial year (e.g. backdating across March 31/April 1 midnight)
+  const lastCheckedDateFy = useRef(getFinancialYearLabel(parseLocalDate(details.invoiceDate || localToday())));
+  useEffect(() => {
+    const curDate = details.invoiceDate || localToday();
+    const curFy = getFinancialYearLabel(parseLocalDate(curDate));
+    if (lastCheckedDateFy.current === curFy) return;
+    lastCheckedDateFy.current = curFy;
+    if ((editingBill && !editingBill._isDuplicate) || numberReserved.current || hasBeenSaved.current) return;
+    if (details.invoiceNumber && details.invoiceNumber !== peekedNumber.current) return;
+    const rawOverride = getPrintSettings().customPrefixes?.[invoiceType];
+    const overridePrefix = rawOverride && rawOverride.trim();
+    const prefix = overridePrefix || INVOICE_TYPES[invoiceType]?.prefix || 'INV';
+    const seq = ++peekSeq.current;
+    getNextInvoiceNumber(prefix, { peek: true, explicitPrefix: !!overridePrefix, invoiceType, businessKey: businessKeyOf(profile), invoiceDate: curDate })
+      .then((num) => {
+        if (seq !== peekSeq.current || numberReserved.current) return;
+        setDetails((prev) => (prev.invoiceNumber && prev.invoiceNumber !== peekedNumber.current ? prev : { ...prev, invoiceNumber: num }));
+        peekedNumber.current = num;
+      })
+      .catch(() => {});
+  }, [details.invoiceDate, invoiceType, profile]);
 
   // Seed the payment-account selection on first render. For a freshly-created
   // invoice (no editingBill, no value yet) we prefer the profile's ⭐ default,

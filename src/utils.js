@@ -650,21 +650,57 @@ export const billMatchesSearch = (bill, query) => {
     .some((v) => String(v || '').toLowerCase().includes(q));
 };
 
+export const isLeapYear = (year) => {
+  const y = Number(year);
+  return (y % 4 === 0 && y % 100 !== 0) || (y % 400 === 0);
+};
+
+export const addYearsWithLeapCheck = (dateStr, years) => {
+  if (!dateStr) return '';
+  const d = parseLocalDate(dateStr);
+  if (isNaN(d.getTime())) return '';
+  const y = d.getFullYear() + Number(years || 0);
+  const m = d.getMonth();
+  const day = d.getDate();
+  if (m === 1 && day === 29 && !isLeapYear(y)) {
+    return `${y}-02-28`;
+  }
+  const mm = String(m + 1).padStart(2, '0');
+  const dd = String(day).padStart(2, '0');
+  return `${y}-${mm}-${dd}`;
+};
+
 // Calculate warranty expiry date from start date (YYYY-MM-DD) and duration in months.
+// Handles leap year (Feb 29) rollover accurately across multi-year warranties.
 export const calculateWarrantyExpiry = (invoiceDate, months) => {
   const m = Number(months) || 0;
   if (m <= 0 || !invoiceDate) return '';
   const d = parseLocalDate(invoiceDate);
   if (isNaN(d.getTime())) return '';
+  const originalYear = d.getFullYear();
+  const originalMonth = d.getMonth();
   const originalDay = d.getDate();
-  d.setMonth(d.getMonth() + m);
-  if (d.getDate() !== originalDay) {
-    d.setDate(0); // clamp to last day of previous month for overflow
-  }
-  const y = d.getFullYear();
-  const mm = String(d.getMonth() + 1).padStart(2, '0');
-  const dd = String(d.getDate()).padStart(2, '0');
-  return `${y}-${mm}-${dd}`;
+
+  const targetMonthTotal = originalMonth + m;
+  const targetYear = originalYear + Math.floor(targetMonthTotal / 12);
+  const targetMonth = ((targetMonthTotal % 12) + 12) % 12;
+
+  const daysInTargetMonth = new Date(targetYear, targetMonth + 1, 0).getDate();
+  const finalDay = Math.min(originalDay, daysInTargetMonth);
+
+  const mm = String(targetMonth + 1).padStart(2, '0');
+  const dd = String(finalDay).padStart(2, '0');
+  return `${targetYear}-${mm}-${dd}`;
+};
+
+// Sanitizes text for legacy thermal / ESC-POS printers by stripping 4-byte surrogate emojis
+// that corrupt serial buffers or display as garbage '????'.
+export const cleanThermalText = (str) => {
+  if (!str) return '';
+  return String(str)
+    .replace(/[\uD800-\uDBFF][\uDC00-\uDFFF]/g, '')
+    .replace(/[\u2600-\u27BF]/g, '')
+    .trim();
 };
 
 // Human-friendly warranty label with duration and expiry date.
