@@ -165,17 +165,18 @@ export default function LoginModal() {
       }}
     >
       <div
-        className="glass-panel"
+        className="confirm-modal-card"
         style={{
           width: '100%',
-          maxWidth: 420,
+          maxWidth: 390,
           background: 'var(--surface)',
           border: '1px solid var(--border)',
-          borderRadius: '18px',
+          borderRadius: '20px',
           boxShadow: '0 24px 55px -12px rgba(20, 20, 19, 0.22), 0 0 0 1px rgba(20, 20, 19, 0.05)',
           padding: '2rem 1.75rem',
           color: 'var(--text)',
           textAlign: 'center',
+          fontFamily: 'var(--font-sans)',
         }}
       >
         {/* =========================================
@@ -319,21 +320,22 @@ export default function LoginModal() {
                   style={{
                     width: 52,
                     height: 52,
-                    borderRadius: '50%',
-                    background: 'rgba(16, 185, 129, 0.15)',
-                    color: '#10b981',
+                    borderRadius: 14,
+                    background: 'linear-gradient(135deg, var(--primary), var(--primary-darker))',
+                    color: '#fff',
+                    boxShadow: '0 8px 18px rgba(var(--primary-rgb), 0.35)',
                     display: 'flex',
                     alignItems: 'center',
                     justifyContent: 'center',
                     margin: '0 auto 1rem',
                   }}
                 >
-                  <User size={26} />
+                  <User size={26} strokeWidth={2.2} />
                 </div>
-                <h2 style={{ fontSize: '1.35rem', fontWeight: 700, marginBottom: '0.3rem' }}>
+                <h2 style={{ fontSize: '1.35rem', fontWeight: 700, color: 'var(--text)', marginBottom: '0.3rem' }}>
                   Who is Billing Today?
                 </h2>
-                <p style={{ color: 'var(--text-muted, #94a3b8)', fontSize: '0.85rem', marginBottom: '1.25rem' }}>
+                <p style={{ color: 'var(--text-secondary)', fontSize: '0.85rem', marginBottom: '1.25rem' }}>
                   Select your user account to continue
                 </p>
 
@@ -422,27 +424,44 @@ export default function LoginModal() {
 
                 <div
                   style={{
-                    width: 48,
-                    height: 48,
-                    borderRadius: '50%',
-                    background: selectedUser.role === 'admin' ? 'rgba(59, 130, 246, 0.2)' : 'rgba(16, 185, 129, 0.2)',
-                    color: selectedUser.role === 'admin' ? '#60a5fa' : '#34d399',
+                    width: 52,
+                    height: 52,
+                    borderRadius: 14,
+                    background: 'linear-gradient(135deg, var(--primary), var(--primary-darker))',
+                    color: '#fff',
+                    boxShadow: '0 8px 20px rgba(var(--primary-rgb), 0.35)',
                     display: 'flex',
                     alignItems: 'center',
                     justifyContent: 'center',
-                    margin: '0 auto 0.6rem',
+                    margin: '0 auto 0.75rem',
                     fontWeight: 700,
-                    fontSize: '1.2rem',
+                    fontSize: '1.35rem',
                   }}
                 >
                   {(selectedUser.name || selectedUser.username)[0].toUpperCase()}
                 </div>
 
-                <h3 style={{ fontSize: '1.2rem', fontWeight: 700, margin: '0 0 0.15rem' }}>
+                <h3 style={{ fontSize: '1.25rem', fontWeight: 700, color: 'var(--text)', margin: '0 0 0.25rem' }}>
                   {selectedUser.name || selectedUser.username}
                 </h3>
-                <div style={{ fontSize: '0.78rem', color: '#94a3b8', textTransform: 'capitalize', marginBottom: '1rem' }}>
-                  Role: <span style={{ color: '#38bdf8', fontWeight: 600 }}>{selectedUser.role}</span>
+                <div style={{ marginBottom: '1.1rem' }}>
+                  <span
+                    style={{
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      fontSize: '0.72rem',
+                      fontWeight: 700,
+                      letterSpacing: '0.05em',
+                      textTransform: 'uppercase',
+                      padding: '0.2rem 0.65rem',
+                      borderRadius: 999,
+                      background: 'var(--surface-2)',
+                      border: '1px solid var(--border)',
+                      color: 'var(--text-secondary)',
+                    }}
+                  >
+                    Role: <span style={{ color: 'var(--primary)', marginLeft: 4, fontWeight: 700 }}>{selectedUser.role}</span>
+                  </span>
                 </div>
 
                 {/* PIN Dots Display */}
@@ -450,23 +469,28 @@ export default function LoginModal() {
                   style={{
                     display: 'flex',
                     justifyContent: 'center',
-                    gap: '0.75rem',
-                    margin: '1rem 0 1.25rem',
+                    gap: '0.85rem',
+                    margin: '1.1rem 0 1.35rem',
                   }}
                 >
-                  {[0, 1, 2, 3].map((idx) => (
-                    <div
-                      key={idx}
-                      style={{
-                        width: 14,
-                        height: 14,
-                        borderRadius: '50%',
-                        border: '2px solid var(--primary, #c96442)',
-                        background: pin.length > idx ? 'var(--primary, #c96442)' : 'transparent',
-                        transition: 'background 0.15s ease',
-                      }}
-                    />
-                  ))}
+                  {[0, 1, 2, 3].map((idx) => {
+                    const filled = pin.length > idx;
+                    return (
+                      <div
+                        key={idx}
+                        style={{
+                          width: 14,
+                          height: 14,
+                          borderRadius: '50%',
+                          border: '2px solid var(--primary)',
+                          background: filled ? 'var(--primary)' : 'var(--surface-2)',
+                          boxShadow: filled ? '0 0 10px rgba(var(--primary-rgb), 0.45)' : 'none',
+                          transform: filled ? 'scale(1.15)' : 'scale(1)',
+                          transition: 'all 0.15s cubic-bezier(0.16, 1, 0.3, 1)',
+                        }}
+                      />
+                    );
+                  })}
                 </div>
 
                 {error && (
@@ -507,18 +531,25 @@ export default function LoginModal() {
                       disabled={busy}
                       onClick={() => handleKeypadPress(n)}
                       style={{
-                        padding: '0.75rem',
-                        fontSize: '1.25rem',
+                        padding: '0.8rem',
+                        fontSize: '1.3rem',
                         fontWeight: 600,
-                        borderRadius: '10px',
+                        borderRadius: '12px',
                         background: 'var(--surface-2)',
                         border: '1px solid var(--border)',
                         color: 'var(--text)',
                         cursor: 'pointer',
-                        transition: 'background 0.1s',
+                        boxShadow: '0 2px 4px rgba(20, 20, 19, 0.04)',
+                        transition: 'all 0.12s ease',
                       }}
-                      onMouseDown={(e) => e.currentTarget.style.background = 'var(--surface-hover)'}
-                      onMouseUp={(e) => e.currentTarget.style.background = 'var(--surface-2)'}
+                      onMouseDown={(e) => {
+                        e.currentTarget.style.background = 'var(--surface-hover)';
+                        e.currentTarget.style.transform = 'scale(0.96)';
+                      }}
+                      onMouseUp={(e) => {
+                        e.currentTarget.style.background = 'var(--surface-2)';
+                        e.currentTarget.style.transform = 'scale(1)';
+                      }}
                     >
                       {n}
                     </button>
@@ -528,14 +559,24 @@ export default function LoginModal() {
                     disabled={busy}
                     onClick={() => handleKeypadPress('clear')}
                     style={{
-                      padding: '0.75rem',
+                      padding: '0.8rem',
                       fontSize: '0.85rem',
-                      fontWeight: 600,
-                      borderRadius: '10px',
-                      background: 'rgba(239, 68, 68, 0.1)',
-                      border: '1px solid rgba(239, 68, 68, 0.2)',
-                      color: '#ef4444',
+                      fontWeight: 700,
+                      borderRadius: '12px',
+                      background: 'rgba(179, 69, 58, 0.09)',
+                      border: '1px solid rgba(179, 69, 58, 0.25)',
+                      color: 'var(--danger)',
                       cursor: 'pointer',
+                      boxShadow: '0 2px 4px rgba(20, 20, 19, 0.04)',
+                      transition: 'all 0.12s ease',
+                    }}
+                    onMouseDown={(e) => {
+                      e.currentTarget.style.background = 'rgba(179, 69, 58, 0.18)';
+                      e.currentTarget.style.transform = 'scale(0.96)';
+                    }}
+                    onMouseUp={(e) => {
+                      e.currentTarget.style.background = 'rgba(179, 69, 58, 0.09)';
+                      e.currentTarget.style.transform = 'scale(1)';
                     }}
                   >
                     Clear
@@ -545,14 +586,24 @@ export default function LoginModal() {
                     disabled={busy}
                     onClick={() => handleKeypadPress(0)}
                     style={{
-                      padding: '0.75rem',
-                      fontSize: '1.25rem',
+                      padding: '0.8rem',
+                      fontSize: '1.3rem',
                       fontWeight: 600,
-                      borderRadius: '10px',
+                      borderRadius: '12px',
                       background: 'var(--surface-2)',
                       border: '1px solid var(--border)',
                       color: 'var(--text)',
                       cursor: 'pointer',
+                      boxShadow: '0 2px 4px rgba(20, 20, 19, 0.04)',
+                      transition: 'all 0.12s ease',
+                    }}
+                    onMouseDown={(e) => {
+                      e.currentTarget.style.background = 'var(--surface-hover)';
+                      e.currentTarget.style.transform = 'scale(0.96)';
+                    }}
+                    onMouseUp={(e) => {
+                      e.currentTarget.style.background = 'var(--surface-2)';
+                      e.currentTarget.style.transform = 'scale(1)';
                     }}
                   >
                     0
@@ -562,14 +613,24 @@ export default function LoginModal() {
                     disabled={busy}
                     onClick={() => handleKeypadPress('backspace')}
                     style={{
-                      padding: '0.75rem',
-                      fontSize: '1rem',
+                      padding: '0.8rem',
+                      fontSize: '1.15rem',
                       fontWeight: 600,
-                      borderRadius: '10px',
+                      borderRadius: '12px',
                       background: 'var(--surface-2)',
                       border: '1px solid var(--border)',
-                      color: 'var(--text-muted)',
+                      color: 'var(--text-secondary)',
                       cursor: 'pointer',
+                      boxShadow: '0 2px 4px rgba(20, 20, 19, 0.04)',
+                      transition: 'all 0.12s ease',
+                    }}
+                    onMouseDown={(e) => {
+                      e.currentTarget.style.background = 'var(--surface-hover)';
+                      e.currentTarget.style.transform = 'scale(0.96)';
+                    }}
+                    onMouseUp={(e) => {
+                      e.currentTarget.style.background = 'var(--surface-2)';
+                      e.currentTarget.style.transform = 'scale(1)';
                     }}
                   >
                     ⌫
@@ -582,20 +643,21 @@ export default function LoginModal() {
                   onClick={() => handlePinSubmit(pin)}
                   style={{
                     width: '100%',
-                    padding: '0.75rem',
-                    fontSize: '0.95rem',
+                    padding: '0.85rem',
+                    fontSize: '0.96rem',
                     fontWeight: 600,
-                    borderRadius: '10px',
+                    borderRadius: '12px',
                     background: 'linear-gradient(135deg, var(--primary) 0%, var(--primary-darker) 100%)',
-                    boxShadow: '0 4px 12px rgba(var(--primary-rgb), 0.32)',
+                    boxShadow: '0 4px 14px rgba(var(--primary-rgb), 0.35)',
                     color: '#fff',
-                    border: 'none',
+                    border: '1px solid var(--primary-darker)',
                     cursor: busy || pin.length < 4 ? 'not-allowed' : 'pointer',
                     opacity: busy || pin.length < 4 ? 0.6 : 1,
                     display: 'flex',
                     alignItems: 'center',
                     justifyContent: 'center',
-                    gap: '0.45rem',
+                    gap: '0.5rem',
+                    transition: 'all 0.15s ease',
                   }}
                 >
                   {busy ? <RefreshCw size={17} className="animate-spin" /> : <Lock size={17} />}
