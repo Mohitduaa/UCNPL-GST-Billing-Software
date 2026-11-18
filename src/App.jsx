@@ -466,6 +466,7 @@ function App() {
 
   const handleSwitchProfile = async (bp) => {
     setShowProfileMenu(false);
+    sessionStorage.removeItem('gst_invoiceDraft');
     const loaded = { ...bp };
     delete loaded.id;
     await saveProfile(loaded);
@@ -1250,7 +1251,7 @@ function App() {
           />
         )}
         {currentView === 'clients' && (
-          <ClientsView onNew={handleNewInvoice} onEdit={handleEditInvoice} onDuplicate={handleDuplicateInvoice} />
+          <ClientsView key={businessKey} onNew={handleNewInvoice} onEdit={handleEditInvoice} onDuplicate={handleDuplicateInvoice} />
         )}
         {currentView === 'inventory' && (
           // v1.10.83 (#115) - remounted per business, like the screens below, so its production list follows the switch.
