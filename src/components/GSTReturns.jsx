@@ -766,6 +766,8 @@ export default function GSTReturns() {
     const isInter = billIsInterstate(b);
     return !(isInter && (b.totalAmount || 0) > b2clThreshold(b.invoiceDate));
   });
+  const unregNotes = allNotes.filter(b => !b.data?.client?.gstin && !isExportBill(b));
+  const isLargeNote = (b) => billIsInterstate(b) && (b.totalAmount || 0) > b2clThreshold(b.invoiceDate);
 
   // v1.10.31 — Helper: is this bill intra-UT (business + client in same Union
   // Territory without legislature)? Value comes from computeInvoiceTotals'
@@ -872,7 +874,7 @@ export default function GSTReturns() {
       });
     };
     b2cSmall.forEach(bill => addB2cRow(bill, 1));
-    unregNotes.filter(b => !isLargeNote(b)).forEach(bill => addB2cRow(bill, -1));
+    unregNotes.filter(b => !isLargeNote(b)).forEach(bill => addB2cRow(bill, bill.invoiceType === 'debit-note' ? 1 : -1));
     return Object.values(rows).sort((a, b) => (a.inter - b.inter) || a.pos.localeCompare(b.pos) || a.rate - b.rate);
   })();
 
@@ -1563,8 +1565,6 @@ export default function GSTReturns() {
     // a large inter-state one goes in Table 9B (cdnur, as B2CL); the rest
     // reduce their B2CS row, as the portal expects (and as GSTR-3B and the HSN
     // summary already do). typ "OE" (not e-commerce) on every B2CS row.
-    const unregNotes = allNotes.filter(b => !b.data?.client?.gstin && !isExportBill(b));
-    const isLargeNote = (b) => billIsInterstate(b) && (b.totalAmount || 0) > b2clThreshold(b.invoiceDate);
     const b2csMap = {};
     const addB2cs = (bill, sign) => {
       const { profile: prof, client, items, details } = bill.data;

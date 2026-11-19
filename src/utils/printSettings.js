@@ -143,7 +143,6 @@ export const DEFAULT_PRINT_SETTINGS = {
   // 'modern' → myBillBook / Vyapar modern Indian GST invoice with banner
   // 'classic' | 'minimal' | 'corporate' | 'minimalist'
   pdfTemplate: 'tally',
-  activePresetId: 'tally',
 
   // -- Company letterhead --
   letterheadEnabled: false,
@@ -238,7 +237,7 @@ export const DEFAULT_PRINT_SETTINGS = {
   // v1.9.13 — Tracks which design preset the user last clicked, so the
   // preset picker can highlight it correctly. Multiple presets share the
   // same pdfTemplate value, so pdfTemplate alone is ambiguous.
-  activePresetId: '',            // '' | 'modern' | 'classic' | 'corporate' | 'minimalist' | 'colorful' | 'minimal' | 'enterprise' | 'itservices' | 'retail'
+  activePresetId: 'tally',            // 'tally' | 'busy' | 'vyapar' | 'modern' | 'classic' | 'corporate' | 'minimalist' | 'colorful' | 'minimal' | 'enterprise' | 'itservices' | 'retail'
 
   // v1.10.10 — Per-invoice-type prefix overrides. Empty string = fall
   // back to the built-in default from `INVOICE_TYPES[type].prefix`.
