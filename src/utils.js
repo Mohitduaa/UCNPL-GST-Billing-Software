@@ -1284,13 +1284,19 @@ export const generateEWayBillJSON = (profile, client, details, items, totals, in
   const totVal = Math.round(totals.total * 100) / 100;
   const otherVal = Math.round((totVal - (totalVal + cgstVal + sgstVal + igstVal + cessVal)) * 100) / 100;
 
-  // NIC E-Way Bill Vehicle Number sanitization and validation
+  // NIC E-Way Bill Transport Mode & Vehicle Number sanitization
   let cleanVehicleNo = '';
   const rawVehicle = details?.vehicleNo || opts?.vehicleNo || '';
+  const transMode = [1, 2, 3, 4].includes(Number(opts?.transMode ?? details?.transMode))
+    ? Number(opts?.transMode ?? details?.transMode)
+    : 1; // 1=Road, 2=Rail, 3=Air, 4=Ship
+
+  // For Rail (2), Air (3), Ship (4), or non-motorized transport (opts.nonMotorized),
+  // vehicle registration format check is bypassed (transport doc no / airway bill / RR no is used instead).
   if (rawVehicle && String(rawVehicle).trim()) {
     cleanVehicleNo = String(rawVehicle).replace(/[^A-Za-z0-9]/g, '').toUpperCase();
     const NIC_VEHICLE_REGEX = /^[A-Z]{2}[0-9]{1,2}[A-Z]{0,3}[0-9]{4}$/;
-    if (!NIC_VEHICLE_REGEX.test(cleanVehicleNo)) {
+    if (transMode === 1 && !opts.nonMotorized && !NIC_VEHICLE_REGEX.test(cleanVehicleNo)) {
       throw new Error(`Vehicle number "${rawVehicle}" is invalid for E-Way Bill. Format must match standard Indian vehicle registration (e.g. DL01AB1234 or MH12DE1433) without special characters.`);
     }
   }
@@ -1327,16 +1333,16 @@ export const generateEWayBillJSON = (profile, client, details, items, totals, in
       cessValue: cessVal,
       otherValue: otherVal,
       totInvValue: totVal,
-      transMode: 1, // 1=Road
+      transMode,
       // v1.10.31 — GST-C5: distance must be >= 1 (portal rejects 0). Caller
       // can pass `opts.distance`. If unset we default to 1 (minimum valid).
-      transDistance: Math.max(1, Number(opts.distance) || 1),
-      transporterName: '',
-      transporterId: '',
-      transDocNo: '',
-      transDocDate: '',
+      transDistance: Math.max(1, Number(opts.distance || details.distance) || 1),
+      transporterName: details.transporterName || opts.transporterName || '',
+      transporterId: details.transporterId || opts.transporterId || '',
+      transDocNo: details.transDocNo || opts.transDocNo || '',
+      transDocDate: (details.transDocDate || opts.transDocDate) ? formatDateGST(details.transDocDate || opts.transDocDate) : '',
       vehicleNo: cleanVehicleNo,
-      vehicleType: 'R', // R=Regular
+      vehicleType: opts.vehicleType || details.vehicleType || 'R', // R=Regular
       itemList: itemList,
     }]
   };
@@ -2494,12 +2500,20 @@ const PORTAL_STATE_NAMES = {
 };
 
 // v1.10.79 (#96) - a quantity that was added up (6356.96 kg over many
-// invoices) comes out of floating point as 6356.959999999999. Round it once,
-// where it is shown or exported: 3 decimals on screen (grams, millilitres),
-// 2 for the GST portal (its quantity field takes 2).
-export const roundQty = (n, places = 3) => {
-  const f = 10 ** places;
-  return Math.round((Number(n) || 0) * f) / f;
+// invoices) comes out of floating point as 6356.959999999999. Precision rounding:
+// 3 decimals standard on screen (grams, millilitres), 2 for GST portal (its
+// quantity field takes 2). For sub-micro quantities (< 0.001, e.g. mg, carats,
+// active pharmaceutical ingredients), preserves up to 6 decimals so they don't round to 0.
+export const roundQty = (n, places) => {
+  const num = Number(n) || 0;
+  if (places !== undefined) {
+    const f = 10 ** places;
+    return Math.round(num * f) / f;
+  }
+  const abs = Math.abs(num);
+  const p = (abs > 0 && abs < 0.001) ? 6 : 3;
+  const f = 10 ** p;
+  return Math.round(num * f) / f;
 };
 
 // v1.10.78 (#93) - the next number of a document counter: one more than the

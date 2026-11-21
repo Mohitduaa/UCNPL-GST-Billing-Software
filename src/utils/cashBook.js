@@ -85,6 +85,7 @@ export const isBankMode = (mode) => {
 };
 const inRupees = (currency) => !currency || currency === 'INR';
 const billCurrency = (b) => b?.currency || b?.data?.invoiceOptions?.currency || 'INR';
+const billExchangeRate = (b) => Number(b?.data?.invoiceOptions?.exchangeRate) || Number(b?.exchangeRate) || 0;
 // As the Dashboard compares them: 'Bank Transfer' on a receipt is 'bank-transfer' on a payment.
 const modeKey = (m) => String(m || '').toLowerCase().replace(' ', '-');
 
@@ -117,7 +118,19 @@ export function linkedCashLines({ bills = [], receipts = [], expenses = [], purc
   // receipt says). An unpaired cash payment is shown from the invoice.
   const lines = [];
   for (const [bill, p] of unpaired) {
-    if (!isCash(p.mode) || !inRupees(billCurrency(bill)) || !(Number(p.amount) > 0)) continue;
+    if (!isCash(p.mode) || !(Number(p.amount) > 0)) continue;
+    const cur = billCurrency(bill);
+    let amount = Number(p.amount) || 0;
+    let rateNote = '';
+    if (!inRupees(cur)) {
+      const rate = Number(p.exchangeRate) || billExchangeRate(bill);
+      if (rate > 0) {
+        amount = amount * rate;
+        rateNote = `${cur} @ ₹${rate}`;
+      } else {
+        continue;
+      }
+    }
     const no = bill.invoiceNumber || bill.id;
     lines.push({
       key: `payment:${bill.id}:${p.id || `${p.date}:${p.amount}`}`,
@@ -125,31 +138,57 @@ export function linkedCashLines({ bills = [], receipts = [], expenses = [], purc
       account: 'cash', mode: 'cash',
       // A refund paid on a credit note is money going out.
       type: bill.invoiceType === 'credit-note' ? 'out' : 'in',
-      date: p.date || bill.invoiceDate || '', amount: r2(p.amount),
-      name: bill.clientName || bill.data?.client?.name || '', note: p.note || '', category: '',
+      date: p.date || bill.invoiceDate || '', amount: r2(amount),
+      name: bill.clientName || bill.data?.client?.name || '',
+      note: [p.note, rateNote].filter(Boolean).join(' · '),
+      category: '',
       at: p.recordedAt || '',
     });
   }
   for (const r of receipts) {
-    if (!isCash(r.paymentMode) || !inRupees(r.currency) || !(Number(r.amount) > 0)) continue;
+    if (!isCash(r.paymentMode) || !(Number(r.amount) > 0)) continue;
+    let amount = Number(r.amount) || 0;
+    let rateNote = '';
+    if (r.currency && !inRupees(r.currency)) {
+      const rate = Number(r.exchangeRate) || 0;
+      if (rate > 0) {
+        amount = amount * rate;
+        rateNote = `${r.currency} @ ₹${rate}`;
+      } else {
+        continue;
+      }
+    }
     lines.push({
       key: `receipt:${r.id}`,
       source: 'receipt', view: 'receipts',
       account: 'cash', mode: 'cash',
       label: [`Receipt ${r.receiptNo || ''}`.trim(), r.againstInvoice].filter(Boolean).join(' · '),
-      type: 'in', date: r.date || '', amount: r2(r.amount),
-      name: r.clientName || '', note: r.note || '', category: '', at: r.recordedAt || '',
+      type: 'in', date: r.date || '', amount: r2(amount),
+      name: r.clientName || '',
+      note: [r.note, rateNote].filter(Boolean).join(' · '),
+      category: '', at: r.recordedAt || '',
     });
   }
   for (const e of expenses) {
-    if (!isCash(e.paymentMode) || !inRupees(e.currency) || !(Number(e.amount) > 0)) continue;
+    if (!isCash(e.paymentMode) || !(Number(e.amount) > 0)) continue;
+    let amount = Number(e.amount) || 0;
+    let rateNote = '';
+    if (e.currency && !inRupees(e.currency)) {
+      const rate = Number(e.exchangeRate) || 0;
+      if (rate > 0) {
+        amount = amount * rate;
+        rateNote = `${e.currency} @ ₹${rate}`;
+      } else {
+        continue;
+      }
+    }
     lines.push({
       key: `expense:${e.id}`,
       source: 'expense', view: 'expenses', label: 'Expense',
       account: 'cash', mode: 'cash',
-      type: 'out', date: e.date || '', amount: r2(e.amount),
+      type: 'out', date: e.date || '', amount: r2(amount),
       name: e.vendorName || e.description || '',
-      note: [e.vendorName ? e.description : '', e.note].filter(Boolean).join(' · '),
+      note: [e.vendorName ? e.description : '', e.note, rateNote].filter(Boolean).join(' · '),
       category: e.category || '', at: '',
     });
   }
@@ -200,38 +239,76 @@ export function linkedBankLines({ bills = [], receipts = [], expenses = [], purc
   const unpaired = payments.filter((x) => !pair(strongMatch)(x)).filter((x) => !pair(weakMatch)(x));
   const lines = [];
   for (const [bill, p] of unpaired) {
-    if (!isBankMode(p.mode) || !inRupees(billCurrency(bill)) || !(Number(p.amount) > 0)) continue;
+    if (!isBankMode(p.mode) || !(Number(p.amount) > 0)) continue;
+    const cur = billCurrency(bill);
+    let amount = Number(p.amount) || 0;
+    let rateNote = '';
+    if (!inRupees(cur)) {
+      const rate = Number(p.exchangeRate) || billExchangeRate(bill);
+      if (rate > 0) {
+        amount = amount * rate;
+        rateNote = `${cur} @ ₹${rate}`;
+      } else {
+        continue;
+      }
+    }
     const no = bill.invoiceNumber || bill.id;
     lines.push({
       key: `payment:${bill.id}:${p.id || `${p.date}:${p.amount}`}`,
       source: 'payment', view: 'dashboard', label: `Invoice ${no} payment`,
       account: 'bank', mode: p.mode || 'bank',
       type: bill.invoiceType === 'credit-note' ? 'out' : 'in',
-      date: p.date || bill.invoiceDate || '', amount: r2(p.amount),
-      name: bill.clientName || bill.data?.client?.name || '', note: p.note || '', category: '',
+      date: p.date || bill.invoiceDate || '', amount: r2(amount),
+      name: bill.clientName || bill.data?.client?.name || '',
+      note: [p.note, rateNote].filter(Boolean).join(' · '),
+      category: '',
       at: p.recordedAt || '',
     });
   }
   for (const r of receipts) {
-    if (!isBankMode(r.paymentMode) || !inRupees(r.currency) || !(Number(r.amount) > 0)) continue;
+    if (!isBankMode(r.paymentMode) || !(Number(r.amount) > 0)) continue;
+    let amount = Number(r.amount) || 0;
+    let rateNote = '';
+    if (r.currency && !inRupees(r.currency)) {
+      const rate = Number(r.exchangeRate) || 0;
+      if (rate > 0) {
+        amount = amount * rate;
+        rateNote = `${r.currency} @ ₹${rate}`;
+      } else {
+        continue;
+      }
+    }
     lines.push({
       key: `receipt:${r.id}`,
       source: 'receipt', view: 'receipts',
       account: 'bank', mode: r.paymentMode || 'bank',
       label: [`Receipt ${r.receiptNo || ''}`.trim(), r.againstInvoice].filter(Boolean).join(' · '),
-      type: 'in', date: r.date || '', amount: r2(r.amount),
-      name: r.clientName || '', note: r.note || '', category: '', at: r.recordedAt || '',
+      type: 'in', date: r.date || '', amount: r2(amount),
+      name: r.clientName || '',
+      note: [r.note, rateNote].filter(Boolean).join(' · '),
+      category: '', at: r.recordedAt || '',
     });
   }
   for (const e of expenses) {
-    if (!isBankMode(e.paymentMode) || !inRupees(e.currency) || !(Number(e.amount) > 0)) continue;
+    if (!isBankMode(e.paymentMode) || !(Number(e.amount) > 0)) continue;
+    let amount = Number(e.amount) || 0;
+    let rateNote = '';
+    if (e.currency && !inRupees(e.currency)) {
+      const rate = Number(e.exchangeRate) || 0;
+      if (rate > 0) {
+        amount = amount * rate;
+        rateNote = `${e.currency} @ ₹${rate}`;
+      } else {
+        continue;
+      }
+    }
     lines.push({
       key: `expense:${e.id}`,
       source: 'expense', view: 'expenses', label: 'Expense',
       account: 'bank', mode: e.paymentMode || 'bank',
-      type: 'out', date: e.date || '', amount: r2(e.amount),
+      type: 'out', date: e.date || '', amount: r2(amount),
       name: e.vendorName || e.description || '',
-      note: [e.vendorName ? e.description : '', e.note].filter(Boolean).join(' · '),
+      note: [e.vendorName ? e.description : '', e.note, rateNote].filter(Boolean).join(' · '),
       category: e.category || '', at: '',
     });
   }
