@@ -484,19 +484,54 @@ function SuggestingInput({ item, suggestions = [], onFieldChange, onSelectProduc
         autoComplete="off" />
       {list.length > 0 && (
         <div className="product-suggestions" role="listbox">
-          {list.map((p, i) => (
-            <div key={p.id} className="product-suggestion-item"
-              role="option"
-              aria-selected={i === activeIdx}
-              onMouseEnter={() => setActiveIdx(i)}
-              onMouseDown={() => onSelectProduct(item?.id, p)}
-              style={i === activeIdx ? { background: 'var(--primary-light, rgba(30,64,175,0.12))' } : undefined}>
-              <span className="product-suggestion-name">{p.name}</span>
-              <span className="product-suggestion-meta">
-                {p.hsn && `HSN: ${p.hsn}`}{p.hsn && p.rate ? ' · ' : ''}{p.rate ? formatCurrency(p.rate, currency || 'INR') : ''}
-              </span>
-            </div>
-          ))}
+          {list.map((p, i) => {
+            const hasStock = p.stock !== undefined && p.stock !== null && p.stock !== '' && p.kind !== 'service';
+            const stockVal = hasStock ? Number(p.stock) : null;
+            const isOutOfStock = hasStock && Number.isFinite(stockVal) && stockVal <= 0;
+            const mrpVal = Number(p.mrp) > 0 ? Number(p.mrp) : null;
+            const discVal = Number(p.defaultDiscount) > 0 ? Number(p.defaultDiscount) : null;
+            const rateVal = p.sellingPrice ?? p.rate ?? 0;
+
+            return (
+              <div key={p.id} className="product-suggestion-item"
+                role="option"
+                aria-selected={i === activeIdx}
+                onMouseEnter={() => setActiveIdx(i)}
+                onMouseDown={() => onSelectProduct(item?.id, p)}
+                style={i === activeIdx ? { background: 'var(--primary-light, rgba(30,64,175,0.12))' } : undefined}>
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 2, minWidth: 0, flex: 1, paddingRight: '0.5rem' }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+                    <span className="product-suggestion-name">{p.name}</span>
+                    {p.brand && (
+                      <span style={{ fontSize: '0.68rem', background: 'rgba(79, 70, 229, 0.1)', color: '#4f46e5', padding: '1px 5px', borderRadius: 3, fontWeight: 600 }}>
+                        {p.brand}
+                      </span>
+                    )}
+                    {isOutOfStock ? (
+                      <span style={{ fontSize: '0.68rem', color: '#dc2626', fontWeight: 700, background: '#fee2e2', padding: '1px 6px', borderRadius: 4 }}>
+                        Out of stock
+                      </span>
+                    ) : hasStock && (
+                      <span style={{ fontSize: '0.7rem', color: '#16a34a', fontWeight: 600 }}>
+                        Stock: {stockVal} {p.unit || ''}
+                      </span>
+                    )}
+                  </div>
+                  <span className="product-suggestion-meta" style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
+                    {p.hsn && <span>HSN: {p.hsn}</span>}
+                    {mrpVal && <span>MRP: {formatCurrency(mrpVal, currency || 'INR')}</span>}
+                    {discVal && <span style={{ color: '#16a34a', fontWeight: 600 }}>Disc: {discVal}%</span>}
+                  </span>
+                </div>
+                <div style={{ textAlign: 'right', flexShrink: 0 }}>
+                  <strong style={{ fontSize: '0.88rem', color: 'var(--text)' }}>
+                    {formatCurrency(rateVal, currency || 'INR')}
+                  </strong>
+                  {p.unit && <div style={{ fontSize: '0.68rem', color: 'var(--text-muted)' }}>per {p.unit}</div>}
+                </div>
+              </div>
+            );
+          })}
         </div>
       )}
     </>
@@ -2206,6 +2241,7 @@ export default function InvoiceGenerator({ onBack, profile: profileProp, editing
     if (prodMrp && !invoiceOptions.showMRP) {
       setInvoiceOptions(prev => ({ ...prev, showMRP: true }));
     }
+    const defaultDisc = (product.defaultDiscount !== undefined && product.defaultDiscount !== null && product.defaultDiscount !== '') ? Number(product.defaultDiscount) : null;
     const wMonths = Number(product.warrantyMonths) || 0;
     const pCategory = product.calcCategory || (product.unit === 'Sq.ft' ? 'sqft' : product.unit === 'R.ft' ? 'rft' : 'qty');
     const targetUnit = product.unit || (pCategory === 'sqft' ? 'Sq.ft' : pCategory === 'rft' ? 'R.ft' : 'Nos');
@@ -2222,6 +2258,9 @@ export default function InvoiceGenerator({ onBack, profile: profileProp, editing
           name: product.name,
           hsn: product.hsn || '',
           rate: salePrice,
+          mrp: prodMrp || '',
+          discount: defaultDisc != null ? defaultDisc : (item.discount || 0),
+          discountType: defaultDisc != null ? 'percent' : (item.discountType || 'percent'),
           taxPercent: product.taxPercent ?? defaultTaxRate,
           // v1.10.84 - nil-rated / exempt / non-GST, for GSTR-1 Table 8.
           gstTreatment: product.gstTreatment || '',
@@ -2251,8 +2290,8 @@ export default function InvoiceGenerator({ onBack, profile: profileProp, editing
     if (productSearch.itemId !== itemId || !productSearch.query.trim()) return [];
     const q = productSearch.query.toLowerCase();
     return products.filter(p =>
-      p.name?.toLowerCase().includes(q) || p.hsn?.toLowerCase().includes(q)
-    ).slice(0, 5);
+      p.name?.toLowerCase().includes(q) || p.hsn?.toLowerCase().includes(q) || p.barcode?.toLowerCase().includes(q)
+    ).slice(0, 50);
   }, [productSearch.itemId, productSearch.query, products]);
 
   // v1.10.77 (#87) - one delivery-charges line per invoice (see deliveryChargeLine).

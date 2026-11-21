@@ -24,7 +24,7 @@ import { hasAlternateUnit } from '../utils/units';
 // dead state removed for clarity.
 const emptyForm = {
   // kind: v1.10.83 (#121) - 'goods' or 'service' (a service has no stock).
-  kind: 'goods', name: '', barcode: '', hsn: '', purchasePrice: '', sellingPrice: '', mrp: '', taxPercent: '', gstTreatment: '', unit: 'Pcs', stock: '', description: '',
+  kind: 'goods', name: '', barcode: '', hsn: '', purchasePrice: '', sellingPrice: '', mrp: '', defaultDiscount: '', taxPercent: '', gstTreatment: '', unit: 'Pcs', stock: '', description: '',
   madeHere: false, bom: [],
   trackSerial: false, warrantyMonths: 0,
   calcCategory: 'qty', // 'qty' | 'sqft' | 'rft' (#140)
@@ -132,6 +132,7 @@ export default function InventoryView() {
       purchasePrice: product.purchasePrice ?? '',
       sellingPrice: product.sellingPrice ?? product.rate ?? '',
       mrp: product.mrp ?? '',
+      defaultDiscount: product.defaultDiscount ?? '',
       taxPercent: product.taxPercent || '',
       gstTreatment: product.gstTreatment || '',
       unit: product.unit || 'Nos',
@@ -185,6 +186,7 @@ export default function InventoryView() {
       const sellingPrice = form.sellingPrice ? parseFloat(form.sellingPrice) : 0;
       const purchasePrice = form.purchasePrice ? parseFloat(form.purchasePrice) : 0;
       const mrp = form.mrp !== '' && Number(form.mrp) > 0 ? parseFloat(form.mrp) : undefined;
+      const defaultDiscount = form.defaultDiscount !== '' && Number(form.defaultDiscount) >= 0 ? parseFloat(form.defaultDiscount) : undefined;
       const service = form.kind === 'service';
       const enableAlt = !service && !!form.enableAlternateUnit && !!form.secondaryUnit && Number(form.conversionFactor) > 0;
       const secondaryUnit = enableAlt ? form.secondaryUnit.trim() : undefined;
@@ -202,6 +204,7 @@ export default function InventoryView() {
         sellingPrice,
         rate: sellingPrice, // mirror for legacy readers
         mrp,
+        defaultDiscount,
         taxPercent: form.taxPercent ? parseFloat(form.taxPercent) : 0,
         gstTreatment: form.gstTreatment || '',
         unit: form.unit,
@@ -491,6 +494,20 @@ export default function InventoryView() {
                   title="What you charge the customer. Auto-fills on new Invoices." />
               </div>
               <div className="form-group">
+                <label className="form-label">MRP</label>
+                <input type="number" className="form-input" value={form.mrp}
+                  onChange={e => updateField('mrp', e.target.value)}
+                  placeholder="0.00" min="0" step="any"
+                  title="Maximum Retail Price (printed on package/box)" />
+              </div>
+              <div className="form-group">
+                <label className="form-label">Default Discount %</label>
+                <input type="number" className="form-input" value={form.defaultDiscount}
+                  onChange={e => updateField('defaultDiscount', e.target.value)}
+                  placeholder="e.g. 10" min="0" max="100" step="any"
+                  title="Default discount percentage auto-applied on invoices" />
+              </div>
+              <div className="form-group">
                 <label className="form-label">GST %</label>
                 <input type="number" className="form-input" value={form.taxPercent}
                   onChange={e => updateField('taxPercent', e.target.value)} placeholder="18" min="0" max="100" />
@@ -666,8 +683,8 @@ export default function InventoryView() {
           <h3>Products & Services <HelpButton title="The product list" doc="products#product-list" size={16} /></h3>
           {!bulkEdit && (
             <TableExport title="Products" filename="Products"
-              headers={['Name', 'Type', 'HSN/SAC', 'Purchase price', 'Selling price', 'MRP', 'GST %', 'Unit', 'Stock']}
-              rows={filtered.map((p) => [p.name, isServiceProduct(p) ? 'Service' : 'Goods', p.hsn || '', Number(p.purchasePrice) || 0, Number(p.sellingPrice ?? p.rate) || 0, Number(p.mrp) || '', Number(p.taxPercent) || 0, p.unit || 'Nos', trackedStock(p) ?? ''])} />
+              headers={['Name', 'Type', 'HSN/SAC', 'Purchase price', 'Selling price', 'MRP', 'Default Disc %', 'GST %', 'Unit', 'Stock']}
+              rows={filtered.map((p) => [p.name, isServiceProduct(p) ? 'Service' : 'Goods', p.hsn || '', Number(p.purchasePrice) || 0, Number(p.sellingPrice ?? p.rate) || 0, Number(p.mrp) || '', p.defaultDiscount ? `${p.defaultDiscount}%` : '', Number(p.taxPercent) || 0, p.unit || 'Nos', trackedStock(p) ?? ''])} />
           )}
         </div>
         {bulkEdit && filtered.length > 0 ? (
@@ -765,6 +782,11 @@ export default function InventoryView() {
                       {Number(product.mrp) > 0 && (
                         <div style={{ fontSize: '0.72rem', color: 'var(--text-muted)', fontWeight: 400 }}>
                           MRP: {formatCurrency(product.mrp, profileCurrency)}
+                        </div>
+                      )}
+                      {Number(product.defaultDiscount) > 0 && (
+                        <div style={{ fontSize: '0.72rem', color: '#16a34a', fontWeight: 600 }}>
+                          Disc: {product.defaultDiscount}%
                         </div>
                       )}
                     </td>

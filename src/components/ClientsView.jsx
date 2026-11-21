@@ -1,5 +1,5 @@
 import { useState, useEffect, useMemo } from 'react';
-import { Users, Search, FileText, ChevronDown, ChevronUp, Trash2, X, MessageCircle, Mail, Plus, Edit3, Copy, Upload, Download, IndianRupee, History, ArrowRightLeft } from 'lucide-react';
+import { Users, Search, FileText, ChevronDown, ChevronUp, Trash2, X, MessageCircle, Mail, Plus, Edit3, Copy, Upload, Download, IndianRupee, History, ArrowRightLeft, FileSpreadsheet } from 'lucide-react';
 import PdfPreviewModal from './PdfPreviewModal';
 import MigrationHub from './MigrationHub';
 import { extractClientPayments, getLatestClientPayment, formatPaymentMode } from '../utils/clientPayments';
@@ -699,6 +699,124 @@ export default function ClientsView({ onEdit, onDuplicate, onNew }) {
     }
   };
 
+  // Item-wise Excel statement for client account tally & reconciliation
+  const exportItemizedExcelStatement = (clientName) => {
+    const list = getClientBills(clientName);
+    if (!list || !list.length) {
+      toast('No transactions found for this party', 'info');
+      return;
+    }
+    const sorted = [...list].sort((a, b) => (a.invoiceDate || '').localeCompare(b.invoiceDate || ''));
+    const rows = [];
+    let runningBalance = 0;
+
+    for (const bill of sorted) {
+      const isCredit = bill.invoiceType === 'credit-note';
+      const isCancelled = isCancelledBill(bill);
+      const items = bill.data?.items || [];
+      const billTotal = Number(bill.totalAmount) || 0;
+      const payments = bill.payments || bill.data?.payments || [];
+
+      if (items.length > 0) {
+        items.forEach((item, idx) => {
+          const qty = Number(item.quantity) || 0;
+          const rate = Number(item.rate) || 0;
+          const disc = Number(item.discount) || 0;
+          const discStr = item.discountType === 'percent' ? `${disc}%` : (disc ? `₹${disc}` : '-');
+          const lineGross = qty * rate;
+          const lineDisc = item.discountType === 'percent' ? (lineGross * disc) / 100 : Math.min(lineGross, disc);
+          const taxable = lineGross - lineDisc;
+
+          if (idx === 0 && !isCancelled) {
+            runningBalance += isCredit ? -billTotal : billTotal;
+          }
+
+          rows.push([
+            bill.invoiceDate || '',
+            bill.invoiceType ? bill.invoiceType.toUpperCase() : 'INVOICE',
+            bill.invoiceNumber || bill.id,
+            item.name || '-',
+            qty,
+            item.unit || 'Nos',
+            rate,
+            discStr,
+            Math.round(taxable * 100) / 100,
+            idx === 0 ? billTotal : '',
+            '',
+            idx === 0 ? Math.round(runningBalance * 100) / 100 : '',
+            isCancelled ? 'CANCELLED' : ''
+          ]);
+        });
+      } else {
+        if (!isCancelled) runningBalance += isCredit ? -billTotal : billTotal;
+        rows.push([
+          bill.invoiceDate || '',
+          bill.invoiceType ? bill.invoiceType.toUpperCase() : 'INVOICE',
+          bill.invoiceNumber || bill.id,
+          bill.description || 'Lump sum invoice',
+          1,
+          'Nos',
+          billTotal,
+          '-',
+          billTotal,
+          billTotal,
+          '',
+          Math.round(runningBalance * 100) / 100,
+          isCancelled ? 'CANCELLED' : ''
+        ]);
+      }
+
+      if (payments.length > 0) {
+        payments.forEach((p) => {
+          const pAmt = Number(p.amount) || 0;
+          if (pAmt > 0 && !isCancelled) {
+            runningBalance -= pAmt;
+            rows.push([
+              p.date || bill.invoiceDate || '',
+              'PAYMENT RECEIVED',
+              bill.invoiceNumber || bill.id,
+              `Payment via ${p.mode || 'Cash/Bank'}${p.note ? ` (${p.note})` : ''}`,
+              '',
+              '',
+              '',
+              '',
+              '',
+              '',
+              pAmt,
+              Math.round(runningBalance * 100) / 100,
+              ''
+            ]);
+          }
+        });
+      }
+    }
+
+    const headers = [
+      'Date', 'Type', 'Ref / Invoice No', 'Product / Item Name', 'Quantity', 'Unit',
+      'Rate', 'Discount', 'Taxable Amount', 'Total Amount',
+      'Payment Received', 'Running Balance', 'Status'
+    ];
+
+    const csvContent = [
+      `"STATEMENT OF ACCOUNT - ${clientName.replace(/"/g, '""')}"`,
+      `"Generated on: ${localToday()}"`,
+      '',
+      headers.map(h => `"${h}"`).join(','),
+      ...rows.map(r => r.map(c => typeof c === 'string' ? `"${c.replace(/"/g, '""')}"` : c).join(','))
+    ].join('\r\n');
+
+    const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.setAttribute('download', `Statement-${clientName.replace(/[^\w]+/g, '-')}-Itemized.csv`);
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    URL.revokeObjectURL(url);
+    toast(`Item-wise Excel statement downloaded for ${clientName}`, 'success');
+  };
+
   // Get all unique client names from bills (includes unsaved clients)
   const allClientNames = [...new Set([
     ...clients.map(c => c.name),
@@ -964,6 +1082,11 @@ export default function ClientsView({ onEdit, onDuplicate, onNew }) {
                         onClick={() => generateAgingReport(clientName)}
                         title="Aging report: outstanding invoices bucketed by how overdue they are">
                         <Download size={14} /> Aging PDF
+                      </button>
+                      <button className="btn btn-secondary" style={{ fontSize: '0.78rem', padding: '0.35rem 0.75rem' }}
+                        onClick={() => exportItemizedExcelStatement(clientName)}
+                        title="Item-wise Excel/CSV statement: includes product names, quantities, rates, discounts and running balance for party tallying">
+                        <FileSpreadsheet size={14} /> Item-wise Excel
                       </button>
                       <HelpButton title="Statement and Aging PDFs" doc="clients#statement" size={16} style={{ alignSelf: 'center' }} />
                     </div>
