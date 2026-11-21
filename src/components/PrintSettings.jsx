@@ -599,7 +599,9 @@ export default function PrintSettings() {
                     const opts = saved ? JSON.parse(saved) : {};
                     opts.pdfStyle = preset.settings.pdfTemplate;
                     localStorage.setItem('freegstbill_invoiceOptions', JSON.stringify(opts));
-                  } catch {}
+                  } catch {
+                    // Ignore localStorage quota or access errors
+                  }
                   window.dispatchEvent(new CustomEvent('printSettingsUpdated', { detail: next }));
                   toast(`Applied "${preset.name}" design — preview updated!`, 'success');
                 }}

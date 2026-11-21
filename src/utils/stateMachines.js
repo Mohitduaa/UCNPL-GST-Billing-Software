@@ -264,7 +264,7 @@ export function getDocumentState(bill, { today = localToday() } = {}) {
 /**
  * Evaluates whether an action is permitted on a document, returning a boolean and human-friendly reason
  */
-export function canPerformDocumentAction(bill, action, { today = localToday() } = {}) {
+export function canPerformDocumentAction(bill, action, { today = localToday() } = {}) { // eslint-disable-line no-unused-vars
   if (!bill) {
     if (action === DOCUMENT_ACTIONS.EDIT || action === DOCUMENT_ACTIONS.PRINT) {
       return { allowed: true };

@@ -112,6 +112,11 @@ function getBadgeForModal(modal) {
   return 'Confirmation';
 }
 
+function renderModalIcon(modal, props) {
+  const IconComponent = getIconForModal(modal);
+  return <IconComponent {...props} />;
+}
+
 export default function ConfirmModalContainer() {
   const [modal, setModal] = useState(null);
   const [value, setValue] = useState('');
@@ -183,7 +188,6 @@ export default function ConfirmModalContainer() {
   const isWarning = tone === 'warning';
   const toneClass = isDanger ? 'tone-danger' : isWarning ? 'tone-warning' : 'tone-default';
 
-  const Icon = getIconForModal(modal);
   const badgeText = getBadgeForModal(modal);
 
   const primaryLabel = modal.confirmLabel || (modal.kind === 'prompt' ? 'OK' : modal.kind === 'alert' ? 'Got it' : (isDanger ? 'Delete' : 'Confirm'));
@@ -212,7 +216,7 @@ export default function ConfirmModalContainer() {
         {/* Header with 44px Terracotta / Danger Squircle Badge */}
         <div className={`confirm-modal-header ${toneClass}`}>
           <div className={`confirm-modal-badge-icon ${toneClass}`}>
-            <Icon size={22} strokeWidth={2.2} />
+            {renderModalIcon(modal, { size: 22, strokeWidth: 2.2 })}
           </div>
           <div style={{ flex: 1, minWidth: 0, paddingRight: '1.5rem' }}>
             {badgeText && (

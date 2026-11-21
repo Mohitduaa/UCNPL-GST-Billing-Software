@@ -23,7 +23,13 @@ export const hsnSplitFrom = (fp) => {
 export function hsnTable(rows, fp) {
   const clean = (r, i) => {
     const { b2b, ...row } = r; // eslint-disable-line no-unused-vars
-    return { num: i + 1, ...row, desc: String(row.desc || '').trim().slice(0, HSN_DESC_MAX).trim() };
+    return {
+      num: i + 1,
+      ...row,
+      qty: Math.max(0, row.qty ?? 0),
+      txval: Math.max(0, row.txval ?? 0),
+      desc: String(row.desc || '').trim().slice(0, HSN_DESC_MAX).trim(),
+    };
   };
   if (!hsnSplitFrom(fp)) return { data: mergeHsnRows(rows).map(clean) };
   return {
