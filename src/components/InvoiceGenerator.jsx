@@ -985,10 +985,11 @@ function fitSpacersToOnePage(container, pageWmm, pageHmm, ps) {
   const availW = Math.max(20, pageWmm - m('marginLeft') - m('marginRight'));
   const availH = Math.max(20, pageHmm - m('marginTop') - m('marginBottom'));
   const onePagePx = availH * container.getBoundingClientRect().width / availW;
+  const maxOnePagePx = onePagePx * 1.06 - 2;
   let over = container.scrollHeight - onePagePx + 3;
   const spacers = [...container.querySelectorAll('[data-pdf-spacer]')];
   const room = spacers.reduce((s, el) => s + el.getBoundingClientRect().height, 0);
-  if (over <= 3 || over > room) return () => {};
+  if (over <= 3 || container.scrollHeight - room > maxOnePagePx) return () => {};
   const undo = [];
   for (const el of spacers.reverse()) {
     if (over <= 0) break;

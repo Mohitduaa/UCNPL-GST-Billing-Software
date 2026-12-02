@@ -385,6 +385,15 @@ export default [
 </table></div>
 </section>
 
+<section id="quick-billing">
+<h2>Walk-in &amp; Retail Counter</h2>
+<p>Options in ${ui('Settings → Print & PDF')} for fast counter billing:</p>
+<ul>
+  <li><b>Default customer to 'Cash Sale'</b>: every new invoice starts pre-filled with <i>Cash Sale</i> so walk-in bills need zero typing; you can still switch or type any customer name.</li>
+  <li><b>Show live profit &amp; margin badge</b>: shows estimated profit and margin percentage while preparing an invoice based on your products' purchase prices.</li>
+</ul>
+</section>
+
 <section id="stock">
 <h2>Low-stock alerts</h2>
 <p>The ${ui('Stock')} tab. Warns you when a product is running out, so you reorder in time. It powers the 🔔 bell at the top right and the low-stock list on the Dashboard, and the Products screen colours a product amber when it is at or below the number you set.</p>

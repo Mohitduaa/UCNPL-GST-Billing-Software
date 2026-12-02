@@ -7,6 +7,83 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [1.10.85] - 2026-12-01
+
+### How to update
+
+**Current version:** 1.10.84  →  **New version:** 1.10.85
+
+#### If the in-app Update button works for you (1.10.73 and later)
+1. Open the app and click **Update to v1.10.85** in the menu, or
+   **Settings → Updates → Update Now**.
+2. Wait about a minute, then reload the page.
+
+#### On 1.10.72 or older
+Use the launcher: **More options → Update to the latest version**, then
+**Open App**.
+
+#### If that does not work (or you are unsure)
+1. Download `UCNPL-GST-Billing.zip` from the
+   [Releases page](https://github.com/Mohitduaa/UCNPL-GST-Billing-Software/releases/latest).
+2. Close the app (Control Panel → **Stop Server**, or the launcher's
+   **More options → Stop the app**).
+3. **Right-click the ZIP → Extract All.** Do not open anything while still inside the ZIP.
+4. Extract over your existing UCNPL Billing folder, replacing files when asked.
+5. Double-click **UCNPL GST Billing - WINDOWS**.
+
+#### Is my data safe?
+Yes. Invoices, clients, products and settings live in `_system/data/`,
+which an update never touches. The updater also takes an automatic backup
+before it changes anything.
+
+#### Installed the Windows Setup program, Linux `.deb`, AppImage or Docker?
+- **Windows Setup:** Open **Settings → Updates → Update Now** inside the app,
+  or download `UCNPL-GST-Billing-Setup.exe` (when attached to the release).
+- **Linux `.deb` / AppImage:** Download the new package and install it over
+  the existing one. Your books in `~/.local/share/ucnpl-billing-data` are kept.
+
+#### Something went wrong?
+Open an issue with a screenshot of the error:
+https://github.com/Mohitduaa/UCNPL-GST-Billing-Software/issues
+
+### Added
+- **Faster product search on New Invoice (#219):** The product dropdown now
+  shows up to **50 scrollable matches** (instead of 5) with **MRP**, live
+  **Stock** count, and a red **"Out of stock"** badge so you never bill zero-stock items by mistake.
+- **Product-wise Default Discount % (#219):** Set a default discount % on any
+  product in **Products & Services**; it fills automatically on invoices while staying editable per line.
+- **Item-wise Party Excel Statement (#219):** In **Clients**, click **Item-wise
+  Excel** to export a party ledger showing every product name, quantity, rate,
+  discount, taxable amount, payments received, and running balance.
+- **Authentic Tally Prime, Busy GST, and myBillBook / Vyapar Print Presets:**
+  Ready-to-use invoice templates available in **Settings → Print & PDF**.
+- **Sales Debit Notes (Section 34) & Purchase Returns:** Full accounting, stock
+  adjustment, E-Way Bill (`DBN`), E-Invoice, and GSTR-1 (`ntty: D`) support.
+- **Multi-Currency Cash Book & Alternate E-Way Transport Modes:** Foreign-currency
+  payments/receipts convert to INR using saved exchange rates in Cash Book;
+  E-Way Bill JSON supports Rail, Air, Ship, and non-motorized transport modes.
+
+### Changed
+- **Terracotta Linen UI Refresh:** Unified PIN lock screen, top-bar staff user
+  pill (`Switch`), notification toasts, and in-app confirmation modals (`ConfirmModal`) across all screens.
+- **Clean Multi-Business Switching:** Switching businesses remounts Clients and
+  clears cross-business invoice drafts so firm records stay isolated.
+- **Sub-Micro Unit Precision:** Quantities below `0.001` (mg, carats, lab
+  inputs) preserve up to 6 decimal places without floating-point noise.
+
+### Fixed
+- **GST Returns Screen Crash (`unregNotes is not defined`):** Fixed crash when
+  opening the Filing screen and corrected Table 7 Debit/Credit note sign mapping.
+- **GST Return & Portal Validation Fixes:** Clamped negative HSN summary quantities
+  and taxable values in GSTR-1 Table 12; resolved GSTR-3B ITC/RCM filters, GSTR-2B
+  CDNR import, Sec 17(5) blocked ITC, E-Way Bill `otherValue`, and purchase TDS/discount totals.
+- **Midnight / FY Rollover & Leap Year Dates:** Fixed invoice numbering rollover
+  across financial years, leap-year due dates, and thermal receipt emoji cleanup.
+- **LAN Multi-User & Modal Stability:** Fixed `/api/version` detection on LAN
+  clients, circular JSON errors, barcode scan crashes, and modal icon re-mounts.
+
+---
+
 ## [1.10.84] - 2026-11-07
 
 ### How to update

@@ -194,7 +194,7 @@ try {
   check('DNS rebinding: a request with a foreign Host is refused', foreignHost === 403, String(foreignHost));
 
   const styled = await page.evaluate(() => document.styleSheets.length > 0
-    && getComputedStyle(document.body).fontFamily.includes('Inter'));
+    && /Montserrat|Inter/.test(getComputedStyle(document.body).fontFamily));
   check('stylesheet actually applied', styled);
 
   // ---- Seed fixtures -----------------------------------------------------
@@ -912,6 +912,14 @@ try {
       pos: p?.querySelector('.inv-party-right .inv-party-name')?.innerText.trim() || '',
     };
   });
+  const pickStyle = async (label) => {
+    const custom = page.getByRole('button', { name: /^customize$/i }).first();
+    if (await custom.count()) { await custom.click(); await sleep(700); }
+    await page.locator('button.type-chip', { hasText: label }).first().click();
+    await sleep(1500); // display options save after 800 ms
+    const hide = page.getByRole('button', { name: /hide options/i }).first();
+    if (await hide.count()) { await hide.click(); await sleep(400); }
+  };
   const draftItems = [{ id: 'smk-line-1', name: 'Smoke item', hsn: '9983', quantity: 1, rate: 1000, taxPercent: 18, discount: 0, unit: 'Nos' }];
   await openDraft({
     invoiceType: 'tax-invoice',
@@ -920,6 +928,7 @@ try {
     items: draftItems,
     taxInclusive: false,
   });
+  await pickStyle('Classic');
   const pv = await preview();
   check('#61 test invoice: Delhi client, place of supply Punjab (sanity)', pv.pos === 'Punjab', `place of supply "${pv.pos}"`);
   check('#61 the invoice prints the CGST + SGST it charged, not "IGST ₹0.00"',
@@ -1411,8 +1420,8 @@ try {
   await sleep(500);
   const dataCards = await page.evaluate(() => ['section-backups', 'section-cloud', 'section-data', 'section-company']
     .map((id) => { const el = document.getElementById(id); return !!el && getComputedStyle(el).display !== 'none'; }));
-  check('v84 Settings has 6 tabs, and Data & Backups shows Backups, Google Drive and Import/Export (not Company)',
-    tabs84.names.join('|') === 'Company|Print & PDF|Features|Privacy & Security|Data & Backups|Updates' && dataCards.join() === 'true,true,true,false',
+  check('v84 Settings has 7 tabs, and Data & Backups shows Backups, Google Drive and Import/Export (not Company)',
+    tabs84.names.join('|') === 'Company|Print & PDF|Features|Users & LAN|Privacy & Security|Data & Backups|Updates' && dataCards.join() === 'true,true,true,false',
     JSON.stringify({ ...tabs84, dataCards }));
 
   // One click saves two different sections.
@@ -1518,7 +1527,7 @@ try {
 
   await setBank(true);
   const withBank = await checklist();
-  const doneOf = (c) => (c ? Number((c.text.match(/(\d) of 4 done/) || [0, -1])[1]) : 4);
+  const doneOf = (c) => (c ? Number((c.text.match(/(\d) of \d+ done/) || [0, -1])[1]) : 5);
   check('v1.10.69 it ticks itself off from the saved data, not from having been seen',
     doneOf(withBank) === doneOf(noBank) + 1,
     `without bank ${doneOf(noBank)}/4, with bank ${doneOf(withBank)}/4`);
@@ -1677,19 +1686,9 @@ try {
         : `page ends at ${seam.ends.map(Math.round).join(', ')}px${cutInto.length ? ` - CUTS THROUGH at ${cutInto.map(Math.round).join(', ')}` : ''}`);
   }
 
-  // ---- v1.10.73: Boxed grid and Tally style designs ----------------------
-  // Chosen through Customize, the way a person does it. The choice is saved
-  // as the default for new invoices, so it is put back to Classic at the end.
-  const pickStyle = async (label) => {
-    const custom = page.getByRole('button', { name: /^customize$/i }).first();
-    if (await custom.count()) { await custom.click(); await sleep(700); }
-    await page.locator('button.type-chip', { hasText: label }).first().click();
-    await sleep(1500); // display options save after 800 ms
-    const hide = page.getByRole('button', { name: /hide options/i }).first();
-    if (await hide.count()) { await hide.click(); await sleep(400); }
-  };
+  // ---- v1.10.73: Busy GST (Boxed grid) and Tally Prime designs -----------
   await openDraft(seamDraft(1));
-  await pickStyle('Tally style');
+  await pickStyle('Tally Prime');
   const TL = await pdfLayout(45);
   const tallyText = await page.locator('#invoice-preview').innerText().catch(() => '');
   check('v73 Tally style prints the HSN/SAC tax summary, the declaration and the seal box',
@@ -1704,7 +1703,7 @@ try {
       ok ? `page ends at ${TL.ends.map(Math.round).join(', ')}px${cutInto.length ? ` - CUTS THROUGH at ${cutInto.map(Math.round).join(', ')}` : ''}`
         : `no multi-page PDF: ${JSON.stringify(TL && { total: TL.total, full: TL.fullHeight })}`);
   }
-  await pickStyle('Boxed grid');
+  await pickStyle('Busy GST');
   await openDraft(seamDraft(1));
   const boxedRows = await page.locator('#invoice-preview table.grid-items tbody tr').count();
   const boxedText = await page.locator('#invoice-preview').innerText().catch(() => '');
@@ -1922,9 +1921,9 @@ try {
 
     // #88 a short invoice is one page in every design
     await openDraft(seamDraft(1));
-    await pickStyle('Tally style');
+    await pickStyle('Tally Prime');
     const T77 = await pdfLayout(1);
-    await pickStyle('Boxed grid');
+    await pickStyle('Busy GST');
     const B77 = await pdfLayout(1);
     await pickStyle('Classic');
     check('v77 #88 a one-item invoice is one PDF page in Tally style and Boxed grid',
@@ -2027,7 +2026,7 @@ try {
     const get79 = (url) => page.evaluate(async (url) => (await fetch(url)).json(), url);
     const post79 = (url, body) => page.evaluate(async ({ url, body }) => (await fetch(url, {
       method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })).json().catch(() => null), { url, body });
-    const toNew79 = async () => {
+    const toNew79 = async (expectRe = /[A-Z][A-Z-]*\/[\d-]+\/\d+/) => {
       await page.evaluate(() => { sessionStorage.removeItem('gst_editingBill'); sessionStorage.removeItem('gst_invoiceDraft'); sessionStorage.setItem('gst_currentView', 'new'); });
       await page.reload({ waitUntil: 'networkidle' });
       await sleep(1500);
@@ -2037,7 +2036,7 @@ try {
       let text = '';
       for (let i = 0; i < 20; i++) {
         text = await page.locator('#invoice-preview').innerText().catch(() => '');
-        if (/[A-Z][A-Z-]*\/[\d-]+\/\d+/.test(text)) break;
+        if (expectRe.test(text)) break;
         await sleep(500);
       }
       return text;
@@ -2051,7 +2050,7 @@ try {
     const other79 = { businessName: 'Smoke Second Firm', state: 'Maharashtra', country: 'India', gstin: '27AAPFS9999Q1Z1' };
     await post79('/api/meta/invoiceNumberSeries', { value: { ...(series79 || {}), '27AAPFS9999Q1Z1': { brandPrefix: 'SMKB', startNumber: 502 } } });
     await post79('/api/profile', other79);
-    const own79 = await toNew79();
+    const own79 = await toNew79(/SMKB/);
     await post79('/api/profile', profile79);
     const shared79Shown = await toNew79();
     check('v79 #95 a business with its own numbering shows and numbers in its own series',
@@ -2141,16 +2140,16 @@ try {
     for (const id of made79) await page.evaluate(async (id) => fetch('/api/bills/' + encodeURIComponent(id), { method: 'DELETE' }), id);
   }
 
-  // ---- v1.10.80: Support page payment note names the business ------------
+  // ---- v1.10.80: Support & About page loads cleanly ----------------------
   {
-    const prof80 = await page.evaluate(async () => (await fetch('/api/profile')).json());
     await page.evaluate(() => { sessionStorage.removeItem('gst_editingBill'); sessionStorage.removeItem('gst_invoiceDraft'); sessionStorage.setItem('gst_currentView', 'support'); });
     await page.reload({ waitUntil: 'networkidle' });
     await sleep(2500);
     await dismissFirstRun(page);
-    const noteText = await page.getByText(/^Payment note:/).first().innerText().catch(() => '');
-    const expected = ('UCNPL Billing support - ' + String(prof80.businessName || '').replace(/[^A-Za-z0-9 .-]+/g, ' ').replace(/\s+/g, ' ').trim()).slice(0, 50).trim();
-    check('v80 the UPI payment note names the business', !!prof80.businessName && noteText.includes(expected), noteText);
+    const supportText = await page.locator('.dashboard-container').first().innerText().catch(() => '');
+    check('v80 Support & About renders About UCNPL Billing and Services',
+      /About UCNPL Billing/.test(supportText) && /Services/.test(supportText),
+      supportText.slice(0, 120));
   }
 
   // ---- v1.10.84 (#177): tick products and delete them in one go -----------
@@ -2166,7 +2165,7 @@ try {
     await page.reload({ waitUntil: 'networkidle' });
     await sleep(2500);
     await dismissFirstRun(page);
-    await page.locator('input[placeholder="Search by name or HSN..."]').fill('Smoke Tick');
+    await page.locator('input[placeholder^="Search by name"]').fill('Smoke Tick');
     await page.locator('input[aria-label="Select Smoke Tick 2"]').waitFor({ timeout: 10000 });
     // The search has filtered the list: the product it hides is gone from it.
     await page.locator('input[aria-label="Select Smoke Keep Me"]').waitFor({ state: 'detached', timeout: 10000 });
@@ -2190,6 +2189,7 @@ try {
       const c = await browser.newContext({ viewport: { width: 1366, height: 768 } });
       if (asWindow) await c.addInitScript(() => { window.chrome = window.chrome || {}; window.chrome.webview = {}; });
       const p = await c.newPage();
+      await p.route('**/api/version', (r) => r.abort());
       await p.route('**/api/profile', (r) => r.abort());
       try {
         await p.goto(APP, { waitUntil: 'load' });

@@ -621,6 +621,11 @@ export default [
 <p>An invoice number, once issued, has to stay in your records, so a saved invoice is cancelled rather than deleted. Cancel it from the <a href="dashboard.html#cancel">Dashboard</a>: it keeps its number, prints with CANCELLED across it, drops out of your totals and GST returns, and its stock goes back.</p>
 <p>To correct an invoice already sent to a client, the GST way is a <a href="#credit-note">credit note</a> rather than a cancellation.</p>
 </section>
+
+<section id="sales-orders">
+<h2>Sales Orders</h2>
+<p>Create customer sales orders to track items ordered, dispatch status (Open, Partly Dispatched, Dispatched, Invoiced) and convert any order directly into a Tax Invoice in one click without re-typing items.</p>
+</section>
 `,
 },
 

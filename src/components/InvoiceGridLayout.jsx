@@ -250,7 +250,7 @@ function TallyLayout({ ctx }) {
   // v1.10.83 - the "per" (unit) column goes with the unit option.
   const perCol = t.rate && t.itemUnit;
   const colCount = 3 + (t.hsn ? 1 : 0) + (t.itemQty ? 1 : 0) + (t.rate ? 1 : 0) + (perCol ? 1 : 0) + (ctx.hasAnyDiscount ? 1 : 0);
-  const spacer = Math.max(0, 260 - items.length * 26 - rows.length * 20);
+  const spacer = Math.max(0, 140 - items.length * 26 - rows.length * 20);
 
   return (
     <div className="grid-inv grid-inv-tally" style={{ padding: '7mm 8mm', color: '#111827', fontSize: '0.78rem', lineHeight: 1.35 }}>

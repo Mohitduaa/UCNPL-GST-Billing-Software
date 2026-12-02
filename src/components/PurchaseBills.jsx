@@ -1,5 +1,5 @@
 import { useState, useEffect, useMemo, useRef, lazy, Suspense } from 'react';
-import { ShoppingCart, Upload, Plus, Edit3, Trash2, Search, X, Save, Download, ScanText, Scan, Eye, ClipboardList, IndianRupee, Building2, FileText, AlertCircle, CheckCircle2, MessageCircle, RotateCcw } from 'lucide-react';
+import { ShoppingCart, Upload, Plus, Edit3, Trash2, Search, X, Save, Download, ScanText, Scan, Eye, ClipboardList, IndianRupee, Building2, FileText, AlertCircle, CheckCircle2, MessageCircle, RotateCcw, Barcode } from 'lucide-react';
 import HelpButton from './HelpButton';
 import { getAllPurchases, savePurchase, deletePurchase, getAllProducts, saveProduct, getProfile, getEnabledModules, getAllPurchaseOrders, savePurchaseOrder, getNextPoNumber } from '../store';
 import { findDuplicateProduct, formatDuplicateProductDetails, calculateUpdatedStock, reconcilePurchaseProducts } from '../utils/products';
@@ -2091,7 +2091,7 @@ export default function PurchaseBills() {
                       <input type="text" className="form-input" value={item.hsn}
                         onChange={e => updateItem(idx, 'hsn', e.target.value)} placeholder="HSN" />
                     </div>
-                    <div className="form-group" style={{ flex: isPo ? 0.9 : 0.7, margin: 0 }}>
+                    <div className="form-group" style={{ flex: isPo ? 0.9 : 0.7, margin: 0, minWidth: 88 }}>
                       {idx === 0 && <label className="form-label">Qty</label>}
                       {/* v1.6.8 (P2 #30): decimal quantity for 2.5 kg / 0.5 hr / etc. */}
                       {/* v1.10.69 - requested (#71 item 2, @sangwanmail-eng): the
@@ -2109,7 +2109,7 @@ export default function PurchaseBills() {
                           autoComplete="off" onChange={e => updateItem(idx, 'unit', e.target.value)} placeholder="Nos" />
                       </div>
                     )}
-                    <div className="form-group" style={{ flex: 1, margin: 0 }}>
+                    <div className="form-group" style={{ flex: 1, margin: 0, minWidth: 92 }}>
                       {idx === 0 && <label className="form-label">Rate</label>}
                       <input type="number" className="form-input" value={item.rate} min="0" step="any"
                         onFocus={e => e.target.select()}
@@ -2179,7 +2179,7 @@ export default function PurchaseBills() {
                         <option value="__custom__">Other…{['0','0.1','0.25','3','5','12','18','28','40'].includes(String(item.taxPercent)) ? '' : ` (${item.taxPercent}%)`}</option>
                       </select>
                     </div>
-                    <div className="form-group" style={{ flex: 0.7, margin: 0 }}>
+                    <div className="form-group" style={{ flex: 0.7, margin: 0, minWidth: 88 }}>
                       {idx === 0 && <label className="form-label" title="Compensation Cess — for tobacco, aerated, motor vehicles, coal, etc.">Cess %</label>}
                       <input type="number" className="form-input" value={item.cessPercent ?? 0} min="0" step="any"
                         onFocus={e => e.target.select()}

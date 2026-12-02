@@ -641,7 +641,16 @@ The app includes a **step-by-step interactive filing guide** with screenshots an
 
 One update every Saturday. Dates are plans: if a week fills up, the least-used item moves to the next week, and we say so on its issue. Full history: [CHANGELOG.md](./CHANGELOG.md).
 
-### :white_check_mark: Just released: v1.10.84 (7 November 2026)
+### :white_check_mark: Just released: v1.10.85 (1 December 2026)
+
+- [x] **Faster product search, MRP & Stock badges, and Default Discount %** ([#219](https://github.com/Mohitduaa/UCNPL-GST-Billing-Software/issues/219)): product dropdown shows up to 50 matches with live Stock, MRP and red "Out of stock" badge; save per-product default discount % in Inventory
+- [x] **Item-wise Party Excel Statement** ([#219](https://github.com/Mohitduaa/UCNPL-GST-Billing-Software/issues/219)): export party statements with product name, quantity, rate, discount, payments and running balance
+- [x] **Tally Prime, Busy GST, and myBillBook / Vyapar Print Presets** in Settings → Print & PDF
+- [x] **Sales Debit Notes (Section 34) & Purchase Returns** with stock, ledger, E-Way Bill (`DBN`), E-Invoice, and GSTR-1 support
+- [x] **Terracotta Linen UI & Multi-Business Isolation**: redesigned PIN login screen, top-bar user switcher, professional toasts, in-app ConfirmModal, and clean firm switching
+- [x] **GST Returns & Billing Stability Fixes**: fixed Filing screen crash (`unregNotes`), clamped GSTR-1 Table 12 negative HSN values, GSTR-3B/2B fixes, multi-currency Cash Book conversion, Rail/Air/Ship E-Way Bill modes, midnight/FY numbering rollover, and micro-unit precision
+
+### :white_check_mark: Earlier release: v1.10.84 (7 November 2026)
 
 - [x] **A Windows Setup program**: installs like any other program, opens in its own window, stays near the clock when closed, updates itself; your earlier copy is never changed
 - [x] **Linux packages**: `.deb` for Ubuntu, Linux Mint and Debian, and an AppImage for any 64-bit Linux

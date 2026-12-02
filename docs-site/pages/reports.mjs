@@ -347,6 +347,11 @@ export default [
 </ul>
 <div class="note tip"><strong>Something wrong?</strong><p>The ${ui('By cost centre')} tab is missing: turn on <b>Cost centres</b> in <a href="settings.html#features">Settings, Features</a> and save, then open Reports again. Most of the money is in <b>Untagged</b>: tag the older invoices from the Dashboard (step 4 above) and the purchase bills and expenses from their forms.</p></div>
 </section>
+
+<section id="profitability">
+<h2>Profitability</h2>
+<p>Shows revenue, cost of goods sold, gross profit and margin % by item and category for the chosen period, so you can see which products earn the most and which sell below cost.</p>
+</section>
 `,
 },
 ];

@@ -157,7 +157,7 @@ copyFileSync(join(REPO_ROOT, 'src', 'utils', 'cashBook.js'), join(SYSTEM, 'src',
 // purchaseOrders.js, which imports ../utils.js only.
 // v1.10.84 - the books folder (home.txt), the one-server-per-books lock, and
 // makeDir (folders one level at a time, ERR-083).
-for (const f of ['purchasePayments.js', 'purchaseOrders.js', 'appHome.js', 'serverLock.js', 'setupDownload.js', 'makeDir.js', 'rbac.js', 'lanPairing.js']) {
+for (const f of ['purchasePayments.js', 'purchaseOrders.js', 'appHome.js', 'serverLock.js', 'setupDownload.js', 'makeDir.js', 'rbac.js', 'lanPairing.js', 'stateMachines.js']) {
   copyFileSync(join(REPO_ROOT, 'src', 'utils', f), join(SYSTEM, 'src', 'utils', f));
 }
 
